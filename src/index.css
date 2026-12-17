@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@font-face { font-family: "Fraunces"; src: url("./assets/fonts/fraunces.woff2") format("woff2"); font-style: normal; font-weight: 500 600; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("./assets/fonts/inter.woff2") format("woff2"); font-style: normal; font-weight: 400 700; font-display: swap; }
+
+:root {
+  --background: #faf7f2;
+  --surface: #ffffff;
+  --surface-elevated: #f3ede3;
+  --primary: #5e1220;
+  --primary-hover: #4a0e19;
+  --accent: #c9a227;
+  --accent-ink: #8a6d1f;
+  --text-primary: #1c1917;
+  --text-muted: #5f5750;
+  --border: #e7ddd0;
+  --cta-action: #0e7a3e;
+  --cta-action-hover: #0b6534;
+  --dark: #171012;
+  --text-on-dark-muted: #d8cfc2;
+  --overlay-gradient: linear-gradient(180deg, rgba(23, 16, 18, 0.08) 0%, rgba(23, 16, 18, 0.55) 55%, rgba(23, 16, 18, 0.88) 100%);
+  --radius-card: 1.25rem;
+  --radius-button: 999px;
+  --shadow-card: 0 1px 2px rgba(28, 25, 23, 0.05), 0 12px 32px -12px rgba(94, 18, 32, 0.18);
+  --shadow-card-hover: 0 2px 4px rgba(28, 25, 23, 0.06), 0 20px 44px -16px rgba(94, 18, 32, 0.28);
+}
+
+@theme inline {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-text-primary: var(--text-primary);
+  --color-text-muted: var(--text-muted);
+  --color-border: var(--border);
+  --color-cta-action: var(--cta-action);
+  --color-cta-action-hover: var(--cta-action-hover);
+  --color-dark: var(--dark);
+  --color-text-on-dark-muted: var(--text-on-dark-muted);
+  /* Compatibility aliases for existing components. */
+  --color-cream: var(--background);
+  --color-paper: var(--surface);
+  --color-sand: var(--surface-elevated);
+  --color-line: var(--border);
+  --color-ink: var(--text-primary);
+  --color-muted: var(--text-muted);
+  --color-forest: var(--primary);
+  --color-forest-deep: var(--dark);
+  --color-clay: var(--accent);
+  --color-clay-deep: var(--accent-ink);
+  --color-clay-light: var(--accent);
+  --color-studio: var(--surface-elevated);
+  --color-whats: var(--cta-action);
+  --color-whats-ink: var(--surface);
+  --shadow-soft: var(--shadow-card);
+  --shadow-lift: var(--shadow-card-hover);
+}
+
+@layer base {
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; color-scheme: light; }
+  body { background: var(--background); color: var(--text-primary); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+  ::selection { background: var(--primary); color: #fff; }
+  :where(a, button, summary, input, select, textarea):focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+  :where(main, section, footer)[id] { scroll-margin-top: 5.5rem; }
+  :where(input, textarea)::placeholder { color: var(--text-muted); opacity: .75; }
+  :where([class*="font-display"]) { letter-spacing: -.01em; }
+  :where([class*="font-display"]):is(h1, h2) { line-height: 1.12; }
+  :where(.tabular-nums) { font-variant-numeric: tabular-nums; }
+}
+
+@layer components {
+  .hero-overlay { background: var(--overlay-gradient); }
+  @media (min-width: 640px) {
+    .hero-overlay { background: linear-gradient(90deg, rgba(23, 16, 18, .84), rgba(23, 16, 18, .3) 75%); }
+  }
+  .lines-dark { background-image: repeating-linear-gradient(135deg, rgba(250, 247, 242, .055) 0 1px, transparent 1px 20px); }
+  .grid-architectural { background-image: linear-gradient(to right, rgba(94, 18, 32, .04) 1px, transparent 1px), linear-gradient(to bottom, rgba(94, 18, 32, .04) 1px, transparent 1px); background-size: 48px 48px; }
+  .field { width: 100%; min-width: 0; border-radius: .75rem; border: 1px solid var(--border); background: var(--surface); padding: .78rem .95rem; font-size: 1rem; line-height: 1.4; color: var(--text-primary); transition: border-color 200ms ease, box-shadow 200ms ease; }
+  .field:hover:not(:disabled) { border-color: var(--accent-ink); }
+  .field:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(94, 18, 32, .12); }
+  .field[aria-invalid="true"] { border-color: var(--primary); }
+  .field-compact { padding: .62rem .85rem; font-size: 1rem; }
+  .demo-art { background: linear-gradient(135deg, var(--primary), var(--dark)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+@layer base {
+  h3.font-display { font-family: "Inter", system-ui, sans-serif; font-size: clamp(1.125rem, 1.5vw, 1.25rem); font-weight: 600; line-height: 1.3; letter-spacing: 0; }
+  :where(dl, [class*="price"]) { font-variant-numeric: tabular-nums; }
+}
