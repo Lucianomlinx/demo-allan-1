@@ -6,7 +6,7 @@ import { whatsappUrl } from "@/lib/whatsapp";
 import { cn } from "@/utils/cn";
 import { CloseIcon, MenuIcon, WhatsAppIcon } from "./Icons";
 import { EASE_EXPO, ScrollProgress } from "./Motion";
-import { BrandMark, BrokerAvatar } from "./ui";
+import { BrandWordmark, BrokerAvatar } from "./ui";
 
 type HeaderProps = {
   menuOpen: boolean;
@@ -18,8 +18,11 @@ export function Header({ menuOpen, onMenuOpenChange }: HeaderProps) {
   const { scrollY } = useScroll();
   const [scrolled, setScrolled] = useState(false);
 
+  const isHome = location.pathname === "/";
+  const transparentOverHero = isHome && !scrolled && !menuOpen;
+
   useMotionValueEvent(scrollY, "change", (latest) => {
-    const next = latest > 18;
+    const next = latest > 24;
     if (next !== scrolled) setScrolled(next);
   });
 
@@ -31,7 +34,7 @@ export function Header({ menuOpen, onMenuOpenChange }: HeaderProps) {
     }
 
     function handleResize() {
-      if (window.innerWidth >= 1280) onMenuOpenChange(false);
+      if (window.innerWidth >= 1024) onMenuOpenChange(false);
     }
 
     const previousOverflow = document.body.style.overflow;
@@ -60,36 +63,28 @@ export function Header({ menuOpen, onMenuOpenChange }: HeaderProps) {
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 border-b backdrop-blur-md transition-[background-color,box-shadow,border-color] duration-200",
-        scrolled
-          ? "border-line bg-paper/92 shadow-[var(--shadow-card)]"
-          : "border-line/75 bg-cream/88",
+        "z-40 w-full transition-[background-color,border-color,box-shadow] duration-250",
+        isHome ? "fixed inset-x-0 top-0" : "sticky top-0",
+        transparentOverHero
+          ? "border-b border-transparent bg-gradient-to-b from-dark/75 to-transparent"
+          : "border-b border-white/10 bg-dark/94 shadow-[0_10px_30px_-18px_rgba(0,0,0,0.75)] backdrop-blur-md",
       )}
     >
-      <div className="mx-auto flex h-[68px] w-full max-w-[80rem] items-center justify-between gap-3 px-4 sm:px-8 xl:h-[80px] xl:px-12">
+      <div className="site-header-inner mx-auto flex h-[64px] w-full max-w-[76rem] items-center justify-between gap-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 lg:h-[72px] lg:px-10">
         <Link
           to="/"
           onClick={() => onMenuOpenChange(false)}
-          className="group flex min-w-0 items-center gap-2.5 sm:gap-3"
+          className="group flex min-w-0 items-center gap-2.5"
           aria-label={`${SITE_CONFIG.brand.name}, ${SITE_CONFIG.brand.role} em ${SITE_CONFIG.brand.regionShort}: ir para o início`}
         >
-          <BrandMark className="h-9 w-9 transition-transform duration-200 group-hover:scale-[1.03] sm:h-10 sm:w-10" />
-          <span className="flex min-w-0 flex-col leading-none">
-            <span className="font-display text-[1.4rem] font-semibold leading-none tracking-[-0.01em] text-primary transition-colors group-hover:text-primary-hover sm:text-[1.65rem] xl:text-[1.8rem]">
-              {SITE_CONFIG.brand.name}
-              <span className="text-accent-ink">.</span>
-            </span>
-            <span className="mt-1 text-[0.5rem] font-semibold tracking-[0.12em] whitespace-nowrap text-accent-ink uppercase sm:text-[0.55rem] xl:text-[0.57rem]">
-              {SITE_CONFIG.brand.role}
-              <span className="hidden sm:inline"> · {SITE_CONFIG.brand.regionShort}</span>
-            </span>
-          </span>
+          <span
+            aria-hidden="true"
+            className="h-5 w-[2px] shrink-0 bg-accent transition-transform duration-200 group-hover:scale-y-110"
+          />
+          <BrandWordmark tone="dark" />
         </Link>
 
-        <nav
-          aria-label="Navegação principal"
-          className="hidden items-center gap-1 rounded-full border border-line/80 bg-paper/75 px-2 py-1.5 backdrop-blur-sm xl:flex"
-        >
+        <nav aria-label="Navegação principal" className="hidden items-center gap-7 lg:flex xl:gap-8">
           {MAIN_NAV.map((item) => {
             const active = isActive(item.to);
             return (
@@ -98,122 +93,99 @@ export function Header({ menuOpen, onMenuOpenChange }: HeaderProps) {
                 to={item.to}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative rounded-full px-4 py-1.5 text-[0.84rem] font-medium transition-colors duration-200",
-                  active ? "text-cream" : "text-ink/75 hover:text-forest",
+                  "relative py-1 text-[0.875rem] font-normal whitespace-nowrap transition-colors duration-200",
+                  active ? "font-medium text-accent" : "text-white/85 hover:text-white",
                 )}
               >
-                {active && (
-                  <motion.span
-                    layoutId="header-nav-pill"
-                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                    className="absolute inset-0 -z-10 rounded-full bg-forest"
-                  />
-                )}
                 {item.label}
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute inset-x-0 -bottom-0.5 h-[1.5px] origin-left bg-accent transition-transform duration-200 ease-out",
+                    active ? "scale-x-100" : "scale-x-0",
+                  )}
+                />
               </Link>
             );
           })}
         </nav>
 
         <div className="flex shrink-0 items-center gap-2.5">
-          <motion.a
+          <a
             href={whatsappUrl()}
             target="_blank"
             rel="noopener noreferrer"
-            whileHover={{ y: -1.5 }}
-            whileTap={{ scale: 0.98 }}
-            transition={{ duration: 0.18, ease: EASE_EXPO }}
-            className="hidden items-center justify-center gap-2 rounded-full bg-cta-action px-5 py-2.5 text-[0.84rem] font-semibold text-white transition-colors hover:bg-cta-action-hover xl:inline-flex"
+            className="hidden min-h-[38px] items-center justify-center gap-2 rounded-[4px] border border-accent/70 bg-accent/10 px-4 py-1.5 text-[0.8125rem] font-semibold whitespace-nowrap text-accent-bright backdrop-blur-sm transition-colors duration-200 hover:border-accent hover:bg-accent hover:text-dark lg:inline-flex"
           >
-            <WhatsAppIcon className="h-4 w-4" />
-            Falar no WhatsApp
-          </motion.a>
+            <WhatsAppIcon className="h-4 w-4 shrink-0" />
+            WhatsApp
+          </a>
 
           <button
             type="button"
             onClick={() => onMenuOpenChange(!menuOpen)}
             aria-expanded={menuOpen}
             aria-controls="menu-mobile"
-            aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
-            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-ink/15 bg-paper/80 text-forest transition-colors hover:border-forest hover:bg-paper xl:hidden"
+            aria-label={menuOpen ? "Fechar navegação" : "Abrir navegação"}
+            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[4px] border border-white/20 bg-dark/50 text-white backdrop-blur-sm transition-colors duration-200 hover:border-accent hover:text-accent lg:hidden"
           >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span
-                key={menuOpen ? "close" : "open"}
-                initial={{ opacity: 0, rotate: -45, scale: 0.8 }}
-                animate={{ opacity: 1, rotate: 0, scale: 1 }}
-                exit={{ opacity: 0, rotate: 45, scale: 0.8 }}
-                transition={{ duration: 0.16, ease: EASE_EXPO }}
-                className="inline-flex"
-              >
-                {menuOpen ? <CloseIcon className="h-5 w-5" /> : <MenuIcon className="h-5 w-5" />}
-              </motion.span>
-            </AnimatePresence>
+            {menuOpen ? <CloseIcon className="h-5 w-5" /> : <MenuIcon className="h-5 w-5" />}
           </button>
         </div>
       </div>
 
-      {!menuOpen && <ScrollProgress />}
+      {!menuOpen && !transparentOverHero && <ScrollProgress />}
 
       <AnimatePresence>
         {menuOpen && (
           <motion.div
             id="menu-mobile"
-            initial={{ opacity: 0, y: -14 }}
+            initial={{ opacity: 0, y: -12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -14 }}
-            transition={{ duration: 0.24, ease: EASE_EXPO }}
-            className="absolute inset-x-0 top-full flex h-[calc(100dvh-68px)] max-h-[calc(100dvh-68px)] flex-col overflow-y-auto border-t border-line bg-cream px-5 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] shadow-[var(--shadow-card-hover)] sm:px-8 xl:hidden"
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.22, ease: EASE_EXPO }}
+            className="mobile-drawer stone-dark absolute inset-x-0 top-full flex h-[calc(100dvh-64px)] max-h-[calc(100dvh-64px)] flex-col overflow-y-auto border-t border-white/10 pt-5 pb-[max(2rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] text-white shadow-[0_24px_48px_rgba(0,0,0,0.75)] sm:px-8 lg:hidden"
           >
-            <p className="py-2.5 text-[0.65rem] font-medium tracking-[0.18em] text-clay-deep uppercase">
-              {SITE_CONFIG.brand.specialty} · {SITE_CONFIG.brand.regionShort}
+            <p className="caption-label flex items-center gap-2.5 pb-3 text-[0.6875rem] text-accent">
+              <span aria-hidden="true" className="h-[1.5px] w-6 bg-accent" />
+              {SITE_CONFIG.brand.regionShort}
             </p>
 
-            <nav aria-label="Navegação principal no celular" className="flex flex-col">
-              {MAIN_NAV.map((item, index) => (
-                <motion.div
-                  key={item.to}
-                  initial={{ opacity: 0, x: -12 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.24, delay: 0.04 + index * 0.045, ease: EASE_EXPO }}
-                >
-                  <Link
-                    to={item.to}
-                    onClick={() => onMenuOpenChange(false)}
-                    className="block border-b border-line/80 py-3.5 font-display text-[1.7rem] leading-none text-forest transition-colors hover:text-clay-deep"
-                  >
-                    {item.label}
-                  </Link>
-                </motion.div>
-              ))}
-              <motion.div
-                initial={{ opacity: 0, x: -12 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.24, delay: 0.28, ease: EASE_EXPO }}
-              >
+            <nav aria-label="Navegação no celular" className="flex flex-col">
+              {MAIN_NAV.map((item) => (
                 <Link
-                  to="/privacidade"
+                  key={item.to}
+                  to={item.to}
                   onClick={() => onMenuOpenChange(false)}
-                  className="block border-b border-line/80 py-3.5 text-[0.95rem] font-medium text-muted transition-colors hover:text-forest"
+                  className="flex min-h-[50px] items-center border-b border-white/10 py-2.5 font-display text-[1.35rem] leading-tight font-medium text-white transition-colors duration-200 hover:text-accent sm:text-[1.5rem]"
                 >
-                  Privacidade
+                  {item.label}
                 </Link>
-              </motion.div>
+              ))}
+              <Link
+                to="/privacidade"
+                onClick={() => onMenuOpenChange(false)}
+                className="flex min-h-[44px] items-center border-b border-white/10 py-2.5 text-[0.9375rem] text-text-on-dark-muted transition-colors duration-200 hover:text-white"
+              >
+                Privacidade
+              </Link>
+              <Link
+                to="/admin"
+                onClick={() => onMenuOpenChange(false)}
+                className="flex min-h-[44px] items-center border-b border-white/10 py-2.5 text-[0.875rem] text-text-on-dark-muted/80 transition-colors duration-200 hover:text-white"
+              >
+                Área do corretor
+              </Link>
             </nav>
 
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.24, delay: 0.2, ease: EASE_EXPO }}
-              className="mt-auto pt-8"
-            >
-              <div className="flex items-center gap-3 rounded-2xl border border-line bg-paper p-3.5">
+            <div className="mt-auto pt-8">
+              <div className="flex items-center gap-3 rounded-[4px] border border-white/12 bg-dark-surface p-3.5">
                 <BrokerAvatar size="md" alt="" />
                 <div className="min-w-0">
-                  <p className="text-[0.9rem] font-semibold text-forest">
+                  <p className="text-[0.9375rem] font-semibold text-white">
                     {SITE_CONFIG.brand.name}
                   </p>
-                  <p className="truncate text-[0.78rem] text-muted">
+                  <p className="truncate text-[0.8125rem] text-text-on-dark-muted">
                     Atendimento direto pelo WhatsApp
                   </p>
                 </div>
@@ -224,12 +196,12 @@ export function Header({ menuOpen, onMenuOpenChange }: HeaderProps) {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => onMenuOpenChange(false)}
-                className="mt-3.5 flex items-center justify-center gap-2.5 rounded-full bg-cta-action px-5 py-3.5 text-[0.92rem] font-semibold text-white"
+                className="btn-whatsapp mt-3.5 w-full py-3.5 text-[0.9375rem]"
               >
-                <WhatsAppIcon className="h-5 w-5" />
+                <WhatsAppIcon className="h-5 w-5 shrink-0" />
                 Falar com Allan no WhatsApp
               </a>
-            </motion.div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

@@ -6,6 +6,7 @@ import {
   type Property,
   type PropertyFilters,
 } from "@/types/property";
+import type { Review } from "@/types/review";
 
 const brlFormatter = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -27,8 +28,10 @@ export function formatPropertyPrice(property: Property): {
 } {
   if (property.priceMode === "consulta" || property.referencePrice === null) {
     return {
-      label: "Sob consulta",
-      caption: property.isDemo ? "Ficha demonstrativa · valor não divulgado" : "Valor informado no atendimento",
+      label: "Valores sob consulta",
+      caption: property.isDemo
+        ? "Exemplo de demonstração · tabela a confirmar"
+        : "Consulte disponibilidade e condições",
     };
   }
 
@@ -36,14 +39,14 @@ export function formatPropertyPrice(property: Property): {
 
   if (property.isDemo || property.priceMode === "ilustrativo") {
     return {
-      label: formatted,
-      caption: "Valor ilustrativo de demonstração",
+      label: `a partir de ${formatted}`,
+      caption: "Referência ilustrativa · não é oferta",
     };
   }
 
   return {
-    label: formatted,
-    caption: "Valor de referência · sujeito à confirmação",
+    label: `a partir de ${formatted}`,
+    caption: "Sujeito à confirmação e disponibilidade",
   };
 }
 
@@ -53,6 +56,23 @@ export function formatArea(sqm: number): string {
 
 export function pluralize(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;
+}
+
+export function formatDateBR(iso: string): string {
+  if (!iso) return "";
+  const parts = iso.slice(0, 10).split("-");
+  if (parts.length !== 3) return iso;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+export function formatRating(value: number): string {
+  return value.toFixed(1).replace(".", ",");
+}
+
+export function computeReviewStats(reviews: Review[]): { count: number; average: number } {
+  if (reviews.length === 0) return { count: 0, average: 0 };
+  const sum = reviews.reduce((acc, item) => acc + item.rating, 0);
+  return { count: reviews.length, average: sum / reviews.length };
 }
 
 export function slugify(text: string): string {
@@ -71,6 +91,15 @@ function normalizeSearch(value: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim();
+}
+
+export function matchesPropertyCategory(property: Property, category: string): boolean {
+  if (!category) return true;
+  if (property.category === category) return true;
+  if (category === "lancamento") {
+    return normalizeSearch(property.stageLabel).includes("lancamento");
+  }
+  return false;
 }
 
 export function countActiveFilters(filters: PropertyFilters): number {
@@ -99,7 +128,7 @@ export function filterAndSortProperties(
     if (filters.regiao && property.region !== filters.regiao) return false;
     if (filters.tipo && property.type !== filters.tipo) return false;
     if (filters.finalidade && property.purpose !== filters.finalidade) return false;
-    if (filters.categoria && property.category !== filters.categoria) return false;
+    if (filters.categoria && !matchesPropertyCategory(property, filters.categoria)) return false;
     if (minBedrooms > 0 && property.bedrooms < minBedrooms) return false;
 
     if (range) {
@@ -118,14 +147,19 @@ export function filterAndSortProperties(
         [
           property.title,
           property.subtitle,
+          property.code ?? "",
+          property.builder ?? "",
+          property.deliveryDate ?? "",
           property.neighborhoodLabel,
           property.cityLabel,
+          property.addressLabel,
           property.stageLabel,
           property.shortDescription,
           REGION_LABELS[property.region],
           TYPE_LABELS[property.type],
           CATEGORY_LABELS[property.category],
           ...property.differentials,
+          ...(property.specs ?? []).flatMap((spec) => [spec.label, spec.value]),
         ].join(" "),
       );
 

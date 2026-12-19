@@ -15,7 +15,12 @@ import { PropertyCard } from "@/components/PropertyCard";
 import { Container, Eyebrow } from "@/components/ui";
 import { SITE_CONFIG } from "@/config/site";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
-import { countActiveFilters, filterAndSortProperties, pluralize } from "@/lib/format";
+import {
+  computeReviewStats,
+  countActiveFilters,
+  filterAndSortProperties,
+  pluralize,
+} from "@/lib/format";
 import {
   buildCatalogPath,
   getShareableUrl,
@@ -41,11 +46,18 @@ import {
   type PropertySort,
   type PropertyType,
 } from "@/types/property";
+import type { Review } from "@/types/review";
 
-export function CatalogPage({ properties }: { properties: Property[] }) {
+export function CatalogPage({
+  properties,
+  reviews,
+}: {
+  properties: Property[];
+  reviews: Review[];
+}) {
   useDocumentMeta(
-    `Catálogo de Imóveis | ${SITE_CONFIG.brand.name}`,
-    `Explore o catálogo de imóveis em ${SITE_CONFIG.brand.regionFull}. Filtre por região, tipo, finalidade, faixa de valor e quartos.`,
+    `Empreendimentos | ${SITE_CONFIG.brand.name}`,
+    `Explore empreendimentos e imóveis em ${SITE_CONFIG.brand.regionFull}. Filtre por região, tipo, finalidade, faixa de valor e quartos.`,
   );
 
   const { location, navigate } = useRouter();
@@ -56,6 +68,21 @@ export function CatalogPage({ properties }: { properties: Property[] }) {
   const results = useMemo(() => filterAndSortProperties(properties, filters), [properties, filters]);
   const activeCount = countActiveFilters(filters);
   const hasDemo = results.some((item) => item.isDemo);
+
+  const reviewSummaryByProperty = useMemo(() => {
+    const grouped = new Map<string, Review[]>();
+    for (const review of reviews) {
+      if (review.status !== "publicado" || !review.propertyId) continue;
+      const list = grouped.get(review.propertyId) ?? [];
+      list.push(review);
+      grouped.set(review.propertyId, list);
+    }
+    const result = new Map<string, { count: number; average: number }>();
+    for (const [key, list] of grouped.entries()) {
+      result.set(key, computeReviewStats(list));
+    }
+    return result;
+  }, [reviews]);
 
   function updateFilters(patch: Partial<PropertyFilters>) {
     const next: PropertyFilters = { ...filters, ...patch };
@@ -99,60 +126,101 @@ export function CatalogPage({ properties }: { properties: Property[] }) {
       : "Quero receber os imóveis reais disponíveis no momento.";
 
   return (
-    <section className="bg-cream py-10 sm:py-14 lg:py-16">
-      <Container>
-        <nav aria-label="Caminho da página" className="text-[0.78rem] text-muted">
-          <Link to="/" className="hover:text-forest hover:underline">
-            Início
-          </Link>
-          <span aria-hidden="true" className="mx-2 text-clay-deep">
-            /
-          </span>
-          <span className="text-forest">Imóveis</span>
-        </nav>
+    <>
+      <section className="stone-dark relative overflow-hidden border-b border-white/10 py-10 text-white sm:py-14">
+        <div aria-hidden="true" className="grain-surface pointer-events-none absolute inset-0" />
+        <Container className="relative">
+          <nav aria-label="Caminho da página" className="text-[0.8125rem] text-text-on-dark-muted">
+            <Link to="/" className="hover:text-accent hover:underline">
+              Início
+            </Link>
+            <span aria-hidden="true" className="mx-2 text-accent">
+              /
+            </span>
+            <span className="font-semibold text-white">Imóveis</span>
+          </nav>
 
-        <Reveal className="mt-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <Eyebrow number="01">Catálogo</Eyebrow>
-            <h1 className="mt-3 font-display text-[2.3rem] leading-[1.02] text-forest sm:text-[3.1rem]">
-              Imóveis em Recife e no <em className="italic text-clay-deep">litoral sul.</em>
-            </h1>
-            <p className="mt-3 max-w-2xl text-[0.95rem] leading-[1.7] text-muted">
-              Combine região, tipo, finalidade, faixa de valor e quartos. Os filtros ficam salvos
-              no endereço da página para facilitar o compartilhamento.
-            </p>
-          </div>
+          <Reveal className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <Eyebrow tone="dark">Catálogo · Recife e Litoral Sul</Eyebrow>
+              <h1 className="mt-2.5 font-display text-[clamp(1.75rem,7.2vw,2.5rem)] leading-[1.08] font-bold tracking-[-0.015em] break-words text-white">
+                Catálogo de imóveis
+              </h1>
+              <p className="mt-2.5 max-w-2xl text-[0.9375rem] leading-[1.6] font-light text-text-on-dark-muted sm:text-[1rem]">
+                Combine região, tipo, finalidade, faixa de valor e quartos. Os filtros ficam salvos
+                no endereço da página para facilitar o compartilhamento.
+              </p>
+            </div>
 
-          <button
-            type="button"
-            onClick={handleCopySearch}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-full border border-ink/15 bg-paper px-4 py-2.5 text-[0.8rem] font-medium text-forest transition hover:border-forest lg:self-auto"
+            <button
+              type="button"
+              onClick={handleCopySearch}
+              className="btn-charcoal btn-sm w-full self-start sm:w-auto lg:self-auto"
+            >
+              {copied ? (
+                <>
+                  <CheckIcon className="h-4 w-4 shrink-0 text-accent" />
+                  Endereço da busca copiado
+                </>
+              ) : (
+                <>
+                  <CopyIcon className="h-4 w-4 shrink-0" />
+                  Copiar endereço desta busca
+                </>
+              )}
+            </button>
+          </Reveal>
+        </Container>
+      </section>
+
+      <section className="bg-background py-8 sm:py-12 lg:py-14">
+        <Container>
+          {(hasDemo || results.length === 0) && (
+            <div className="mb-6">
+              <DemoNotice />
+            </div>
+          )}
+
+          {/* Atalhos rápidos por objetivo */}
+          <div
+            role="tablist"
+            aria-label="Filtrar catálogo por objetivo"
+            className="no-scrollbar -mx-4 flex flex-nowrap gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
           >
-            {copied ? (
-              <>
-                <CheckIcon className="h-4 w-4 text-clay-deep" />
-                Endereço da busca copiado
-              </>
-            ) : (
-              <>
-                <CopyIcon className="h-4 w-4" />
-                Copiar endereço desta busca
-              </>
-            )}
-          </button>
-        </Reveal>
-
-        {(hasDemo || results.length === 0) && (
-          <div className="mt-6">
-            <DemoNotice />
+            {(
+              [
+                { value: "", label: "Todos" },
+                { value: "morar", label: "Morar" },
+                { value: "investir", label: "Investir" },
+                { value: "segunda-residencia", label: "Lazer" },
+                { value: "comercial", label: "Sala comercial" },
+              ] as { value: PropertyPurpose | ""; label: string }[]
+            ).map((item) => {
+              const active = filters.finalidade === item.value;
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => updateFilters({ finalidade: item.value })}
+                  className={`relative z-0 inline-flex min-h-[38px] shrink-0 cursor-pointer items-center rounded-[4px] border px-3.5 py-1.5 text-[0.8125rem] font-semibold whitespace-nowrap transition-colors duration-200 ${
+                    active
+                      ? "border-primary bg-primary text-white"
+                      : "border-border bg-surface text-text-primary hover:border-primary/50"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
-        )}
 
-        {/* Barra de controle móvel + painel de filtros */}
-        <div className="mt-7 rounded-[1.25rem] border border-line bg-paper p-4 shadow-soft sm:p-6">
+          {/* Painel de filtros */}
+          <div className="mt-4 rounded-[4px] border border-border bg-surface p-4 shadow-[var(--shadow-card)] sm:mt-5 sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative flex-1">
-              <SearchIcon className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted" />
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-text-muted" />
               <label htmlFor="filtro-busca" className="sr-only">
                 Buscar por palavra-chave
               </label>
@@ -161,23 +229,23 @@ export function CatalogPage({ properties }: { properties: Property[] }) {
                 type="search"
                 value={filters.busca}
                 onChange={(event) => updateFilters({ busca: event.target.value })}
-                placeholder="Buscar por nome, região, piscina, terraço..."
+                placeholder="Buscar por nome, região, lançamento, sala..."
                 className="field field-compact pl-10"
               />
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => setFiltersOpen((open) => !open)}
                 aria-expanded={filtersOpen}
                 aria-controls="painel-filtros"
-                className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-ink/15 bg-cream px-3.5 text-[0.84rem] font-medium text-forest transition hover:border-forest lg:hidden"
+                className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border border-border bg-background px-3 text-[0.875rem] font-semibold text-primary transition-colors duration-200 hover:border-primary sm:min-h-[42px] sm:px-3.5 lg:hidden"
               >
                 <SlidersIcon className="h-4 w-4" />
                 Filtros
                 {activeCount > 0 && (
-                  <span className="rounded-full bg-forest px-2 py-0.5 text-[0.7rem] text-cream">
+                  <span className="rounded-[4px] bg-primary px-2 py-0.5 text-[0.7rem] text-white tabular-nums">
                     {activeCount}
                   </span>
                 )}
@@ -199,14 +267,14 @@ export function CatalogPage({ properties }: { properties: Property[] }) {
                     </option>
                   ))}
                 </select>
-                <ArrowDownIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted" />
+                <ArrowDownIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-text-muted" />
               </div>
             </div>
           </div>
 
           <div
             id="painel-filtros"
-            className={`mt-4 grid gap-3 border-t border-line/80 pt-4 sm:grid-cols-2 lg:grid lg:grid-cols-3 ${
+            className={`mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-2 lg:grid lg:grid-cols-3 ${
               filtersOpen ? "grid" : "hidden"
             }`}
           >
@@ -284,8 +352,8 @@ export function CatalogPage({ properties }: { properties: Property[] }) {
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pt-1">
-            <p className="text-[0.84rem] text-muted" aria-live="polite">
-              <strong className="font-semibold text-forest">
+            <p className="text-[0.875rem] text-text-muted tabular-nums" aria-live="polite">
+              <strong className="font-semibold text-primary">
                 {pluralize(results.length, "imóvel encontrado", "imóveis encontrados")}
               </strong>
               {activeCount > 0 ? " com os filtros atuais." : " no catálogo."}
@@ -295,50 +363,32 @@ export function CatalogPage({ properties }: { properties: Property[] }) {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="cursor-pointer text-[0.82rem] font-medium text-clay-deep underline underline-offset-4 transition hover:text-forest"
+                className="cursor-pointer text-[0.8125rem] font-semibold text-primary underline decoration-accent underline-offset-4 transition-colors hover:text-primary-hover"
               >
                 Limpar todos os filtros
               </button>
             )}
           </div>
 
-          <AnimatePresence initial={false}>
-            {activeChips.length > 0 && (
-              <motion.ul
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.22, ease: EASE_EXPO }}
-                className="flex flex-wrap gap-2 overflow-hidden pt-3"
-                aria-label="Filtros ativos"
-              >
-                <AnimatePresence initial={false}>
-                  {activeChips.map((chip) => (
-                    <motion.li
-                      key={chip.key}
-                      layout
-                      initial={{ opacity: 0, scale: 0.9 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.85 }}
-                      transition={{ duration: 0.18, ease: EASE_EXPO }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateFilters({ [chip.key]: "" } as Partial<PropertyFilters>)
-                        }
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-forest/20 bg-cream px-3 py-1 text-[0.76rem] font-medium text-forest transition hover:border-clay hover:text-clay-deep"
-                      >
-                        <span>{chip.label}</span>
-                        <CloseIcon className="h-3 w-3" />
-                        <span className="sr-only">Remover filtro {chip.label}</span>
-                      </button>
-                    </motion.li>
-                  ))}
-                </AnimatePresence>
-              </motion.ul>
-            )}
-          </AnimatePresence>
+          {activeChips.length > 0 && (
+            <ul className="mt-3 flex flex-wrap gap-2" aria-label="Filtros ativos">
+              {activeChips.map((chip) => (
+                <li key={chip.key}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateFilters({ [chip.key]: "" } as Partial<PropertyFilters>)
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-border bg-surface px-3 py-1 text-[0.75rem] font-semibold text-primary transition-colors duration-180 hover:border-primary"
+                  >
+                    <span>{chip.label}</span>
+                    <CloseIcon className="h-3.5 w-3.5" />
+                    <span className="sr-only">Remover filtro {chip.label}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {/* Grade de resultados */}
@@ -349,60 +399,54 @@ export function CatalogPage({ properties }: { properties: Property[] }) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.26, ease: EASE_EXPO }}
+              transition={{ duration: 0.22, ease: EASE_EXPO }}
               className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3"
             >
-              {results.map((property, index) => (
-                <motion.div
-                  key={property.id}
-                  initial={{ opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.26, delay: Math.min(index * 0.045, 0.25), ease: EASE_EXPO }}
-                  className="min-w-0"
-                >
-                  <PropertyCard property={property} />
-                </motion.div>
+              {results.map((property) => (
+                <div key={property.id} className="min-w-0">
+                  <PropertyCard
+                    property={property}
+                    reviewSummary={reviewSummaryByProperty.get(property.id)}
+                  />
+                </div>
               ))}
             </motion.div>
           ) : (
             <motion.div
               key="empty"
-              initial={{ opacity: 0, y: 14 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.24, ease: EASE_EXPO }}
-              className="mt-10 rounded-[1.25rem] border border-line bg-paper p-8 text-center shadow-soft sm:p-12"
+              transition={{ duration: 0.22, ease: EASE_EXPO }}
+              className="mt-10 rounded-[4px] border border-border bg-surface p-8 text-center shadow-[var(--shadow-card)] sm:p-12"
             >
-              <p className="font-display text-[1.9rem] leading-tight text-forest">
+              <p className="font-display text-[1.75rem] leading-tight font-semibold text-primary">
                 Nenhum exemplo corresponde a essa combinação.
               </p>
-              <p className="mx-auto mt-3 max-w-lg text-[0.94rem] leading-relaxed text-muted">
-                Você pode limpar os filtros para ver todo o catálogo demonstrativo ou enviar essa
-                exata busca para Allan Sales verificar opções reais disponíveis.
+              <p className="mx-auto mt-3 max-w-lg text-[1rem] leading-[1.65] text-text-muted">
+                Você pode limpar os filtros para ver todo o catálogo ou enviar essa exata busca
+                para Allan Sales verificar opções reais disponíveis.
               </p>
               <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="inline-flex cursor-pointer items-center justify-center rounded-full border border-ink/15 px-6 py-3 text-[0.9rem] font-medium text-forest transition hover:border-forest hover:bg-cream"
-                >
+                <button type="button" onClick={clearFilters} className="btn-secondary">
                   Ver todo o catálogo
                 </button>
                 <a
                   href={whatsappUrlAbout(searchSummary)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-cta-action px-6 py-3 text-[0.9rem] font-semibold text-white transition-colors hover:bg-cta-action-hover"
+                  className="btn-whatsapp"
                 >
-                  <WhatsAppIcon className="h-4 w-4" />
+                  <WhatsAppIcon className="h-[18px] w-[18px] shrink-0" />
                   Enviar essa busca no WhatsApp
                 </a>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
-      </Container>
-    </section>
+        </Container>
+      </section>
+    </>
   );
 }
 
@@ -422,10 +466,10 @@ function FilterSelect({
   options: { value: string; label: string }[];
 }) {
   return (
-    <div>
+    <div className="min-w-0">
       <label
         htmlFor={id}
-        className="block text-[0.68rem] font-semibold tracking-[0.14em] text-muted uppercase"
+        className="caption-label block text-[0.6875rem] text-accent-ink"
       >
         {label}
       </label>
@@ -443,7 +487,7 @@ function FilterSelect({
             </option>
           ))}
         </select>
-        <ArrowDownIcon className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
+        <ArrowDownIcon className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
       </div>
     </div>
   );

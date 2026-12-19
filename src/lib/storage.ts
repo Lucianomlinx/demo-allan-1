@@ -1,28 +1,57 @@
 import { DEMO_PROPERTIES } from "@/data/properties";
-import { DEMO_MEDIA, DEMO_MEDIA_SOURCES } from "@/data/demoMedia";
+import { STOCK_LIBRARY } from "@/lib/media";
 import type { Property } from "@/types/property";
 import type { Review } from "@/types/review";
 
 /**
- * Camada de armazenamento local usada no modo de demonstração da área do corretor.
+ * Camada de armazenamento local usada no modo de demonstração do painel /admin.
+ * Imagens da biblioteca interna são salvas por referência curta ("stock:chave")
+ * para evitar duplicar arquivos embutidos no localStorage e deixar mais espaço
+ * livre para fotos reais enviadas pelo corretor.
  * Em um ambiente com servidor, estas funções devem chamar as rotas reais de
- * catálogo, envio de mídia e remoção de arquivos.
+ * catálogo, avaliações e envio de mídia.
  */
-const STORAGE_KEY = "allan-sales:imoveis:v1";
-const DEMO_MIGRATION_KEY = "allan-sales:demo-fotos:v2";
-const REVIEWS_KEY = "allan-sales:avaliacoes:v1";
+const STORAGE_KEY = "allan-sales:imoveis:v3";
+const LEGACY_STORAGE_KEYS = ["allan-sales:imoveis:v2", "allan-sales:imoveis:v1"] as const;
+const REVIEWS_STORAGE_KEY = "allan-sales:avaliacoes:v1";
+const STOCK_PREFIX = "stock:";
 
-export type StorageResult = { ok: true } | { ok: false; error: string };
+const stockKeyBySrc = new Map<string, string>(STOCK_LIBRARY.map((item) => [item.src, item.key]));
+const stockSrcByKey = new Map<string, string>(STOCK_LIBRARY.map((item) => [item.key, item.src]));
 
-function storageError(error: unknown): StorageResult {
-  if (error instanceof DOMException && error.name === "QuotaExceededError") {
-    return {
-      ok: false,
-      error: "O espaço deste navegador está cheio. Remova alguma imagem enviada antes de salvar.",
-    };
-  }
-  return { ok: false, error: "Não foi possível salvar neste navegador. Verifique as permissões de armazenamento." };
+function dehydrateProperties(items: Property[]): Property[] {
+  return items.map((item) => ({
+    ...item,
+    media: item.media.map((m) => {
+      const key = stockKeyBySrc.get(m.src);
+      return key ? { ...m, src: `${STOCK_PREFIX}${key}` } : m;
+    }),
+  }));
 }
+
+function hydrateProperties(items: Property[]): Property[] {
+  return items.map((item) => ({
+    ...item,
+    media: item.media
+      .map((m) => {
+        if (m.src.startsWith(STOCK_PREFIX)) {
+          const resolved = stockSrcByKey.get(m.src.slice(STOCK_PREFIX.length));
+          return resolved ? { ...m, src: resolved } : null;
+        }
+        return m;
+      })
+      .filter((m): m is Property["media"][number] => m !== null),
+  }));
+}
+
+export type SaveResult = { ok: true } | { ok: false; error: string };
+
+export type BackupPayload = {
+  version: 1;
+  exportedAt: string;
+  properties: Property[];
+  reviews: Review[];
+};
 
 function cloneDefaults(): Property[] {
   return DEMO_PROPERTIES.map((item) => ({
@@ -31,13 +60,46 @@ function cloneDefaults(): Property[] {
     differentials: [...item.differentials],
     media: item.media.map((m) => ({ ...m })),
     map: { ...item.map },
+    specs: item.specs ? item.specs.map((s) => ({ ...s })) : undefined,
   }));
+}
+
+export function isStorageKeyManaged(key: string | null): boolean {
+  return key === STORAGE_KEY || key === REVIEWS_STORAGE_KEY;
 }
 
 export function loadProperties(): { items: Property[]; fromLocalOverride: boolean; warning?: string } {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
+      // Migra eventual imóvel real cadastrado em versões anteriores, atualizando os modelos padrão.
+      const defaultIds = new Set(DEMO_PROPERTIES.map((item) => item.id));
+      const migratedCustom: Property[] = [];
+      const seenCustomIds = new Set<string>();
+      for (const legacyKey of LEGACY_STORAGE_KEYS) {
+        const legacyRaw = window.localStorage.getItem(legacyKey);
+        if (!legacyRaw) continue;
+        try {
+          const legacyParsed: unknown = JSON.parse(legacyRaw);
+          if (Array.isArray(legacyParsed)) {
+            const customItems = hydrateProperties(legacyParsed.filter(isPropertyShape)).filter(
+              (item) => (!item.isDemo || !defaultIds.has(item.id)) && !seenCustomIds.has(item.id),
+            );
+            for (const item of customItems) {
+              seenCustomIds.add(item.id);
+              migratedCustom.push(item);
+            }
+          }
+        } catch {
+          // Ignora versão antiga inválida.
+        }
+        window.localStorage.removeItem(legacyKey);
+      }
+      if (migratedCustom.length > 0) {
+        const merged = [...migratedCustom, ...cloneDefaults()];
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(dehydrateProperties(merged)));
+        return { items: merged, fromLocalOverride: true };
+      }
       return { items: cloneDefaults(), fromLocalOverride: false };
     }
 
@@ -46,7 +108,8 @@ export function loadProperties(): { items: Property[]; fromLocalOverride: boolea
       return {
         items: cloneDefaults(),
         fromLocalOverride: false,
-        warning: "Os dados locais salvos anteriormente estavam incompletos e foram recarregados com os exemplos iniciais.",
+        warning:
+          "Os imóveis salvos anteriormente estavam incompletos e foram recarregados com os exemplos iniciais.",
       };
     }
 
@@ -55,138 +118,202 @@ export function loadProperties(): { items: Property[]; fromLocalOverride: boolea
       return {
         items: cloneDefaults(),
         fromLocalOverride: false,
-        warning: "Os dados locais não puderam ser lidos. Os exemplos iniciais foram restaurados.",
+        warning: "Os imóveis locais não puderam ser lidos. Os exemplos iniciais foram restaurados.",
       };
     }
 
-    // Keep user uploads and this version's clearly labeled demonstration media.
-    const sanitized = valid.map((item) => ({
-      ...item,
-      media: item.media.filter((photo) => photo.isUploaded === true || DEMO_MEDIA_SOURCES.has(photo.src)),
-    }));
-    const removedPhotos = sanitized.some((item, index) => item.media.length !== valid[index].media.length);
-    const needsMigration = !window.localStorage.getItem(DEMO_MIGRATION_KEY);
-    const migrated = needsMigration ? sanitized.map((item) => ({
-      ...item,
-      media: item.isDemo && item.media.length === 0 && DEMO_MEDIA[item.id]
-        ? DEMO_MEDIA[item.id].map((photo) => ({ ...photo }))
-        : item.media,
-    })) : sanitized;
-    if (needsMigration) {
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
-        window.localStorage.setItem(DEMO_MIGRATION_KEY, "1");
-      } catch {
-        return { items: migrated, fromLocalOverride: true, warning: "As fotos demonstrativas apareceram, mas não puderam ser salvas neste navegador." };
-      }
-    }
-    return {
-      items: migrated,
-      fromLocalOverride: true,
-      warning: removedPhotos
-        ? "Fotos ilustrativas antigas foram atualizadas. As imagens enviadas por você foram mantidas."
-        : undefined,
-    };
+    return { items: hydrateProperties(valid), fromLocalOverride: true };
   } catch {
     return {
       items: cloneDefaults(),
       fromLocalOverride: false,
-      warning: "Não foi possível acessar o armazenamento deste navegador. Exibindo os exemplos iniciais.",
+      warning:
+        "Não foi possível acessar o armazenamento deste navegador. Exibindo os exemplos iniciais.",
     };
   }
 }
 
-export function saveProperties(items: Property[]): StorageResult {
+export function saveProperties(items: Property[]): SaveResult {
   try {
-    const serialized = JSON.stringify(items);
+    const serialized = JSON.stringify(dehydrateProperties(items));
     window.localStorage.setItem(STORAGE_KEY, serialized);
-    window.localStorage.setItem(DEMO_MIGRATION_KEY, "1");
     return { ok: true };
   } catch (error) {
-    return storageError(error);
+    if (error instanceof DOMException && error.name === "QuotaExceededError") {
+      return {
+        ok: false,
+        error:
+          "O espaço de armazenamento deste navegador está cheio. Remova alguma imagem enviada antes de salvar novamente.",
+      };
+    }
+    return {
+      ok: false,
+      error: "Não foi possível salvar os imóveis neste navegador.",
+    };
   }
 }
 
 export function resetProperties(): Property[] {
   try {
     window.localStorage.removeItem(STORAGE_KEY);
-    window.localStorage.removeItem(DEMO_MIGRATION_KEY);
   } catch {
     // Sem efeito se o navegador bloquear o armazenamento local.
   }
   return cloneDefaults();
 }
 
+/**
+ * Carrega as avaliações cadastradas.
+ * Começa sempre vazio ([]) para nunca exibir avaliações inventadas no site.
+ */
+export function loadReviews(): { items: Review[]; warning?: string } {
+  try {
+    const raw = window.localStorage.getItem(REVIEWS_STORAGE_KEY);
+    if (!raw) {
+      return { items: [] };
+    }
+
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return {
+        items: [],
+        warning: "As avaliações salvas anteriormente estavam incompletas e foram ignoradas.",
+      };
+    }
+
+    return { items: parsed.filter(isReviewShape) };
+  } catch {
+    return {
+      items: [],
+      warning: "Não foi possível ler as avaliações salvas neste navegador.",
+    };
+  }
+}
+
+export function saveReviews(items: Review[]): SaveResult {
+  try {
+    window.localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(items));
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "QuotaExceededError") {
+      return {
+        ok: false,
+        error: "O espaço de armazenamento deste navegador está cheio.",
+      };
+    }
+    return {
+      ok: false,
+      error: "Não foi possível salvar as avaliações neste navegador.",
+    };
+  }
+}
+
+export function resetReviews(): Review[] {
+  try {
+    window.localStorage.removeItem(REVIEWS_STORAGE_KEY);
+  } catch {
+    // Sem efeito se o navegador bloquear o armazenamento local.
+  }
+  return [];
+}
+
 export function estimateStorageBytes(): number {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    const reviews = window.localStorage.getItem(REVIEWS_KEY);
-    return new Blob([raw ?? "", reviews ?? ""]).size;
+    const propsRaw = window.localStorage.getItem(STORAGE_KEY);
+    const reviewsRaw = window.localStorage.getItem(REVIEWS_STORAGE_KEY);
+    const propsBytes = propsRaw ? new Blob([propsRaw]).size : 0;
+    const reviewsBytes = reviewsRaw ? new Blob([reviewsRaw]).size : 0;
+    return propsBytes + reviewsBytes;
   } catch {
     return 0;
   }
 }
 
-// Reviews start empty: no example/testimonial is ever invented for the public site.
-export function loadReviews(): { items: Review[]; warning?: string } {
+export function createBackupJson(properties: Property[], reviews: Review[]): string {
+  const payload: BackupPayload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    properties: dehydrateProperties(properties),
+    reviews,
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+export function parseBackupJson(
+  rawText: string,
+): { ok: true; data: BackupPayload } | { ok: false; error: string } {
   try {
-    const raw = window.localStorage.getItem(REVIEWS_KEY);
-    if (!raw) return { items: [] };
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed) || !parsed.every(isReviewShape)) {
-      return { items: [], warning: "As avaliações salvas não puderam ser lidas. Nenhuma foi exibida." };
+    const parsed: unknown = JSON.parse(rawText);
+    if (!parsed || typeof parsed !== "object") {
+      return { ok: false, error: "O arquivo escolhido não tem um formato válido de cópia." };
     }
-    return { items: parsed };
+
+    const candidate = parsed as Record<string, unknown>;
+    if (!Array.isArray(candidate.properties)) {
+      return { ok: false, error: "O arquivo não contém a lista de imóveis esperada." };
+    }
+
+    const properties = candidate.properties.filter(isPropertyShape);
+    if (properties.length === 0 && candidate.properties.length > 0) {
+      return { ok: false, error: "Nenhum imóvel válido foi encontrado no arquivo." };
+    }
+
+    const rawReviews = Array.isArray(candidate.reviews) ? candidate.reviews : [];
+    const reviews = rawReviews.filter(isReviewShape);
+
+    return {
+      ok: true,
+      data: {
+        version: 1,
+        exportedAt:
+          typeof candidate.exportedAt === "string"
+            ? candidate.exportedAt
+            : new Date().toISOString(),
+        properties: hydrateProperties(properties),
+        reviews,
+      },
+    };
   } catch {
-    return { items: [], warning: "Não foi possível ler as avaliações deste navegador." };
+    return { ok: false, error: "Não foi possível ler o arquivo JSON selecionado." };
   }
-}
-
-export function saveReviews(items: Review[]): StorageResult {
-  try {
-    window.localStorage.setItem(REVIEWS_KEY, JSON.stringify(items));
-    return { ok: true };
-  } catch (error) {
-    return storageError(error);
-  }
-}
-
-export function resetReviews(): StorageResult {
-  try {
-    window.localStorage.removeItem(REVIEWS_KEY);
-    return { ok: true };
-  } catch (error) {
-    return storageError(error);
-  }
-}
-
-function isReviewShape(value: unknown): value is Review {
-  if (!value || typeof value !== "object") return false;
-  const item = value as Record<string, unknown>;
-  return (
-    typeof item.id === "string" &&
-    (item.propertyId === null || typeof item.propertyId === "string") &&
-    typeof item.author === "string" &&
-    typeof item.city === "string" &&
-    typeof item.text === "string" &&
-    typeof item.date === "string" &&
-    typeof item.rating === "number" && Number.isInteger(item.rating) &&
-    item.rating >= 1 && item.rating <= 5 &&
-    (item.status === "rascunho" || item.status === "publicado") &&
-    typeof item.confirmed === "boolean"
-  );
 }
 
 function isPropertyShape(value: unknown): value is Property {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Record<string, unknown>;
+  const map = candidate.map as Record<string, unknown> | undefined;
   return (
     typeof candidate.id === "string" &&
     typeof candidate.slug === "string" &&
     typeof candidate.title === "string" &&
+    (candidate.status === "publicado" || candidate.status === "rascunho") &&
     Array.isArray(candidate.media) &&
+    candidate.media.every(
+      (m) =>
+        Boolean(m) &&
+        typeof m === "object" &&
+        typeof (m as Record<string, unknown>).id === "string" &&
+        typeof (m as Record<string, unknown>).src === "string",
+    ) &&
     Array.isArray(candidate.description) &&
     Array.isArray(candidate.differentials) &&
-    typeof candidate.areaSqm === "number"
+    typeof candidate.areaSqm === "number" &&
+    Boolean(map && typeof map.lat === "number" && typeof map.lng === "number")
+  );
+}
+
+function isReviewShape(value: unknown): value is Review {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  const rating = candidate.rating;
+  return (
+    typeof candidate.id === "string" &&
+    typeof candidate.authorName === "string" &&
+    typeof candidate.comment === "string" &&
+    typeof rating === "number" &&
+    rating >= 1 &&
+    rating <= 5 &&
+    (candidate.status === "publicado" || candidate.status === "oculto") &&
+    (candidate.propertyId === null || typeof candidate.propertyId === "string")
   );
 }

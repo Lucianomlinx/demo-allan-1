@@ -1,49 +1,114 @@
-import { useState, type FormEvent } from "react";
-import { motion } from "motion/react";
+import { useMemo, useState, type FormEvent } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { ContactForm } from "@/components/ContactForm";
 import { DemoNotice } from "@/components/DemoNotice";
 import {
+  ArrowDownIcon,
   ArrowRightIcon,
-  CheckIcon,
+  BriefcaseIcon,
+  BuildingIcon,
   InstagramIcon,
+  KeyRoundIcon,
+  MapPinIcon,
+  MessageIcon,
+  PhoneIcon,
   SearchIcon,
+  ShieldCheckIcon,
+  TrendingUpIcon,
+  WhatsAppIcon,
 } from "@/components/Icons";
 import {
   AccordionItem,
+  AnimatedCounter,
   EASE_EXPO,
+  HeroBackdrop,
+  MaskLine,
   Reveal,
-  RevealLine,
+  RevealRule,
   Stagger,
   StaggerItem,
-  VIEWPORT,
 } from "@/components/Motion";
 import { PropertyCard } from "@/components/PropertyCard";
-import { PublishedReviews } from "@/components/PublishedReviews";
-import { BrokerAvatar, Container, Eyebrow, WhatsAppButton } from "@/components/ui";
+import { StarRating } from "@/components/StarRating";
+import { BrokerAvatar, Container, Eyebrow } from "@/components/ui";
 import { SITE_CONFIG } from "@/config/site";
 import { useDocumentMeta } from "@/hooks/useDocumentMeta";
-import { pluralize } from "@/lib/format";
-import { BROKER_PHOTO, REGION_IMAGES } from "@/lib/media";
-import { buildCatalogPath, Link, useRouter } from "@/lib/router";
 import {
-  CATEGORY_CARDS,
+  computeReviewStats,
+  formatDateBR,
+  formatRating,
+  pluralize,
+} from "@/lib/format";
+import { BROKER_CUTOUT, BROKER_PHOTO, STOCK_IMAGES } from "@/lib/media";
+import { buildCatalogPath, buildPropertyPath, Link, useRouter } from "@/lib/router";
+import {
   FAQS,
   REGION_CARDS,
+  SERVICE_PILLARS,
   STEPS,
   TRUST_PILLARS,
 } from "@/lib/site";
 import { whatsappUrl, whatsappUrlAbout } from "@/lib/whatsapp";
 import {
   BEDROOM_OPTIONS,
+  PURPOSE_LABELS,
   REGION_LABELS,
   TYPE_LABELS,
   type Property,
+  type PropertyPurpose,
   type PropertyRegion,
   type PropertyType,
 } from "@/types/property";
-import { isPublicReview, type Review } from "@/types/review";
+import type { Review } from "@/types/review";
+import { cn } from "@/utils/cn";
 
-export function HomePage({ properties, reviews }: { properties: Property[]; reviews: Review[] }) {
+const PURPOSE_TABS: { value: PropertyPurpose | ""; label: string }[] = [
+  { value: "", label: "Todos" },
+  { value: "morar", label: "Morar" },
+  { value: "investir", label: "Investir" },
+  { value: "segunda-residencia", label: "Lazer" },
+  { value: "comercial", label: "Sala comercial" },
+];
+
+function PillarDuotoneIcon({ name }: { name: (typeof SERVICE_PILLARS)[number]["icon"] }) {
+  const Icon =
+    name === "building"
+      ? BuildingIcon
+      : name === "trending"
+        ? TrendingUpIcon
+        : BriefcaseIcon;
+  return (
+    <span className="relative mx-auto inline-flex h-12 w-12 items-center justify-center">
+      <span
+        aria-hidden="true"
+        className="absolute right-0.5 bottom-0.5 h-8 w-8 rounded-[2px] bg-accent/25 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:translate-y-0.5 group-hover:bg-accent/40"
+      />
+      <Icon className="relative h-8 w-8 text-text-primary transition-colors duration-200 group-hover:text-dark" />
+    </span>
+  );
+}
+
+function renderTrustIcon(name: (typeof TRUST_PILLARS)[number]["icon"]) {
+  const cls = "h-5 w-5 text-accent";
+  switch (name) {
+    case "message":
+      return <MessageIcon className={cls} />;
+    case "pin":
+      return <MapPinIcon className={cls} />;
+    case "shield":
+      return <ShieldCheckIcon className={cls} />;
+    case "key":
+      return <KeyRoundIcon className={cls} />;
+  }
+}
+
+export function HomePage({
+  properties,
+  reviews,
+}: {
+  properties: Property[];
+  reviews: Review[];
+}) {
   useDocumentMeta(SITE_CONFIG.seo.defaultTitle, SITE_CONFIG.seo.defaultDescription);
   const { navigate } = useRouter();
 
@@ -51,15 +116,61 @@ export function HomePage({ properties, reviews }: { properties: Property[]; revi
   const [tipo, setTipo] = useState<PropertyType | "">("");
   const [quartos, setQuartos] = useState("");
   const [busca, setBusca] = useState("");
+  const [activePurpose, setActivePurpose] = useState<PropertyPurpose | "">("");
+  const [activeRegionIndex, setActiveRegionIndex] = useState(0);
 
-  const published = properties.filter((item) => item.status === "publicado");
-  const featured = published.filter((item) => item.featured).slice(0, 6);
-  const hasDemoItems = featured.some((item) => item.isDemo);
-  const publicReviews = reviews.filter((review) =>
-    isPublicReview(review) && (review.propertyId === null || properties.some((property) =>
-      property.id === review.propertyId && property.status === "publicado" && !property.isDemo,
-    )),
-  ).slice(0, 3);
+  const published = useMemo(
+    () => properties.filter((item) => item.status === "publicado"),
+    [properties],
+  );
+
+  const showcased = useMemo(() => {
+    const featuredFirst = [...published].sort((a, b) => {
+      if (a.featured !== b.featured) return a.featured ? -1 : 1;
+      return b.updatedAt.localeCompare(a.updatedAt);
+    });
+    if (!activePurpose) return featuredFirst.slice(0, 4);
+    return featuredFirst.filter((item) => item.purpose === activePurpose).slice(0, 4);
+  }, [published, activePurpose]);
+
+  const leadProperty = showcased[0] ?? null;
+  const secondaryFeatured = showcased.slice(1);
+  const hasDemoItems = showcased.some((item) => item.isDemo);
+
+  const publishedReviews = useMemo(
+    () =>
+      reviews
+        .filter((item) => item.status === "publicado")
+        .sort((a, b) => {
+          if (a.featured !== b.featured) return a.featured ? -1 : 1;
+          return b.date.localeCompare(a.date);
+        }),
+    [reviews],
+  );
+  const highlightedReviews = publishedReviews.slice(0, 6);
+  const reviewStats = useMemo(() => computeReviewStats(publishedReviews), [publishedReviews]);
+  const hasReviews = publishedReviews.length > 0;
+
+  const propertyById = useMemo(() => {
+    const map = new Map<string, Property>();
+    for (const item of published) map.set(item.id, item);
+    return map;
+  }, [published]);
+
+  const reviewSummaryByProperty = useMemo(() => {
+    const grouped = new Map<string, Review[]>();
+    for (const review of publishedReviews) {
+      if (!review.propertyId) continue;
+      const list = grouped.get(review.propertyId) ?? [];
+      list.push(review);
+      grouped.set(review.propertyId, list);
+    }
+    const result = new Map<string, { count: number; average: number }>();
+    for (const [key, list] of grouped.entries()) {
+      result.set(key, computeReviewStats(list));
+    }
+    return result;
+  }, [publishedReviews]);
 
   function handleQuickSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -68,166 +179,428 @@ export function HomePage({ properties, reviews }: { properties: Property[]; revi
 
   return (
     <>
-      {/* Abertura em plano único, com a orla do Recife como contexto real. */}
-      <section id="inicio" aria-labelledby="titulo-inicio" className="relative isolate min-h-[690px] overflow-hidden bg-dark text-white sm:min-h-[680px] lg:min-h-[720px]">
-        <img src={REGION_IMAGES.recifeOrla} alt="Vista dos prédios da orla do Recife e do mar" width={1120} height={747} fetchPriority="high" decoding="async" className="absolute inset-0 -z-20 h-full w-full origin-bottom scale-[1.18] object-cover object-[55%_50%] sm:scale-100 sm:object-center" />
-        <div className="hero-overlay absolute inset-0 -z-10" />
-        <Container className="flex min-h-[690px] flex-col justify-end pb-16 pt-28 sm:min-h-[680px] sm:pb-20 lg:min-h-[720px] lg:pb-24">
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .26, ease: EASE_EXPO }} className="max-w-3xl">
-            <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[.12em] text-accent"><span className="h-px w-8 bg-accent" /> Corretor de imóveis · Recife e litoral sul</p>
-            <h1 id="titulo-inicio" className="mt-5 font-display text-[2.25rem] font-semibold leading-[1.02] tracking-[-.01em] text-white sm:text-[3.25rem] lg:text-[3.75rem]">Allan Sales<span className="text-accent">.</span></h1>
-            <h2 className="mt-3 max-w-2xl font-display text-[1.75rem] font-medium leading-tight text-white sm:text-[2.1rem] lg:text-[2.5rem]">O próximo endereço começa com uma boa escolha.</h2>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-text-on-dark-muted sm:text-[1.0625rem]">Imóveis em Recife e no litoral sul de Pernambuco, com atendimento direto de quem conhece a região e entende o que importa para você.</p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <WhatsAppButton href={whatsappUrl()} variant="whats" size="lg" className="w-full sm:w-auto">Conversar com Allan</WhatsAppButton>
-              <Link to="/imoveis" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/30 bg-white/10 px-6 py-3 text-[.94rem] font-semibold text-white backdrop-blur-sm transition-colors duration-200 hover:bg-white/20">Explorar imóveis <ArrowRightIcon className="h-4 w-4" /></Link>
+      {/* 1. Abertura executiva em tela cheia (cabeçalho transparente sobreposto) */}
+      <section
+        id="inicio"
+        aria-labelledby="titulo-inicio"
+        className="hero-stage relative flex w-full overflow-hidden bg-dark text-white"
+      >
+        <HeroBackdrop
+          src={STOCK_IMAGES.recifeAbertura}
+          alt="Vista aérea ilustrativa da orla e do rio do Recife ao entardecer com prédios iluminados."
+          className="object-[42%_48%] md:object-[38%_48%]"
+        />
+        <div aria-hidden="true" className="hero-overlay-exec absolute inset-0" />
+        {/* Brilho dourado suave atrás do retrato na direita */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-[2%] bottom-0 h-[85%] w-[60%] bg-[radial-gradient(ellipse_at_60%_72%,rgba(200,158,82,0.22)_0%,rgba(200,158,82,0.06)_45%,rgba(200,158,82,0)_72%)] md:w-[48%]"
+        />
+        <div aria-hidden="true" className="grain-surface pointer-events-none absolute inset-0" />
+
+        <Container className="relative z-10 flex w-full flex-col justify-end">
+          <div className="hero-grid-pad grid items-end gap-5 pt-22 md:grid-cols-12 md:gap-4 md:pt-24 lg:gap-6 lg:pt-28">
+            {/* Coluna de texto e ações */}
+            <div className="hero-copy-col min-w-0 md:col-span-7 md:self-center md:pb-8 lg:col-span-7 lg:pb-12">
+              <h1
+                id="titulo-inicio"
+                className="hero-title font-display text-[clamp(1.7rem,7.6vw,2.5rem)] leading-[1.08] tracking-[-0.02em] break-words text-white sm:text-[2.6rem] md:text-[2.1rem] lg:text-[2.7rem] xl:text-[3.2rem]"
+              >
+                <MaskLine delay={0.04} className="md:whitespace-nowrap">
+                  <strong className="font-bold">Imóveis</strong>{" "}
+                  <span className="font-semibold text-accent-bright">Selecionados.</span>
+                </MaskLine>
+                <MaskLine delay={0.14} className="md:whitespace-nowrap">
+                  <span className="font-light text-white/95">Em Recife e</span>{" "}
+                  <strong className="font-bold">Litoral Sul.</strong>
+                </MaskLine>
+              </h1>
+
+              <motion.p
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: 0.24, ease: EASE_EXPO }}
+                className="hero-subtitle mt-3.5 max-w-xl text-pretty text-[0.9375rem] leading-[1.6] font-light text-white/85 sm:text-[1.02rem] lg:mt-4 lg:text-[1.0625rem]"
+              >
+                Atendimento direto com {SITE_CONFIG.brand.name} para morar, investir ou escolher
+                sua sala comercial em Pernambuco.
+              </motion.p>
+
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: 0.32, ease: EASE_EXPO }}
+                className="hero-actions mt-5 flex flex-col gap-2.5 min-[420px]:flex-row min-[420px]:flex-wrap min-[420px]:items-center md:flex-nowrap lg:mt-7 lg:gap-3"
+              >
+                <a
+                  href={whatsappUrlAbout("Quero receber plantas e valores atualizados.")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-gold w-full whitespace-nowrap min-[420px]:w-auto md:px-4 md:text-[0.8125rem] lg:px-6 lg:text-[0.875rem]"
+                >
+                  <WhatsAppIcon className="h-[18px] w-[18px] shrink-0" />
+                  Receber plantas e valores
+                </a>
+
+                <Link
+                  to="/imoveis"
+                  className="btn-charcoal w-full whitespace-nowrap min-[420px]:w-auto md:px-4 md:text-[0.8125rem] lg:px-6 lg:text-[0.875rem]"
+                >
+                  Ver imóveis
+                </Link>
+              </motion.div>
+
+              <motion.p
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.5, delay: 0.42 }}
+                className="mt-4 hidden text-[0.72rem] text-text-on-dark-muted/80 md:block lg:mt-5"
+              >
+                Foco em empreendimentos Moura Dubeux no Nordeste · Atuação independente
+              </motion.p>
             </div>
-          </motion.div>
+
+            {/* Coluna do retrato real recortado de Allan Sales apoiado na base */}
+            <div className="flex justify-center md:col-span-5 md:justify-end lg:col-span-5">
+              <motion.div
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.65, delay: 0.14, ease: EASE_EXPO }}
+                className="hero-portrait-wrap relative w-full max-w-[265px] sm:max-w-[320px] md:max-w-[340px] lg:max-w-[430px] xl:max-w-[465px]"
+              >
+                <img
+                  src={BROKER_CUTOUT}
+                  alt="Allan Sales, corretor de imóveis em Recife e litoral sul de Pernambuco."
+                  width={560}
+                  height={560}
+                  fetchPriority="high"
+                  decoding="async"
+                  className="portrait-cutout-mask block w-full select-none object-contain object-bottom"
+                />
+              </motion.div>
+            </div>
+          </div>
         </Container>
-        <p className="absolute bottom-3 right-5 text-[.65rem] text-white/65">Imagem ilustrativa da orla do Recife</p>
       </section>
 
-      <section aria-label="Busca rápida" className="border-b border-border bg-surface-elevated py-7 sm:py-9">
-        <Container>
-          <form onSubmit={handleQuickSearch} className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-12 xl:gap-4">
-            <div className="xl:col-span-3"><label htmlFor="busca-home-texto" className="mb-2 block text-xs font-semibold uppercase tracking-[.08em] text-accent-ink">O que você procura?</label><input id="busca-home-texto" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Ex.: orla, varanda..." className="field" /></div>
-            <div className="xl:col-span-3"><label htmlFor="busca-home-regiao" className="mb-2 block text-xs font-semibold uppercase tracking-[.08em] text-accent-ink">Região</label><select id="busca-home-regiao" value={regiao} onChange={(e) => setRegiao(e.target.value as PropertyRegion | "")} className="field"><option value="">Todas as regiões</option>{(Object.keys(REGION_LABELS) as PropertyRegion[]).map((key) => <option key={key} value={key}>{REGION_LABELS[key]}</option>)}</select></div>
-            <div className="xl:col-span-2"><label htmlFor="busca-home-tipo" className="mb-2 block text-xs font-semibold uppercase tracking-[.08em] text-accent-ink">Tipo</label><select id="busca-home-tipo" value={tipo} onChange={(e) => setTipo(e.target.value as PropertyType | "")} className="field"><option value="">Todos os tipos</option>{(Object.keys(TYPE_LABELS) as PropertyType[]).map((key) => <option key={key} value={key}>{TYPE_LABELS[key]}</option>)}</select></div>
-            <div className="xl:col-span-2"><label htmlFor="busca-home-quartos" className="mb-2 block text-xs font-semibold uppercase tracking-[.08em] text-accent-ink">Quartos</label><select id="busca-home-quartos" value={quartos} onChange={(e) => setQuartos(e.target.value)} className="field"><option value="">Qualquer</option>{BEDROOM_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
-            <button type="submit" className="inline-flex h-[46px] items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-primary-hover sm:col-span-2 xl:col-span-2"><SearchIcon className="h-4 w-4" /> Buscar imóveis</button>
+      {/* 2. Faixa clara de assinatura, 3 pilares e busca rápida (referência direta) */}
+      <section
+        id="atuacao"
+        aria-labelledby="titulo-atuacao"
+        className="facet-light border-b border-border text-text-primary"
+      >
+        <Container className="py-9 sm:py-11 lg:py-12">
+          {/* Assinatura principal + indicador do perfil (a confirmar) */}
+          <div className="flex flex-col justify-between gap-5 pb-7 md:flex-row md:items-end md:pb-8">
+            <Reveal>
+              <h2
+                id="titulo-atuacao"
+                className="font-display text-[clamp(1.65rem,6.5vw,2.25rem)] leading-[1.08] font-bold tracking-[-0.015em] text-text-primary"
+              >
+                {SITE_CONFIG.brand.name}
+              </h2>
+              <p className="mt-1.5 text-[0.9375rem] font-semibold text-accent-ink sm:text-[1rem]">
+                {SITE_CONFIG.brand.role} · {SITE_CONFIG.brand.regionShort}
+              </p>
+            </Reveal>
+
+            <Reveal delay={0.06} className="border-l-2 border-accent pl-4 md:text-right md:border-r-2 md:border-l-0 md:pr-4 md:pl-0">
+              <p className="font-display text-[1.45rem] leading-none font-bold tracking-[-0.01em] text-text-primary tabular-nums sm:text-[1.75rem]">
+                +R$ <AnimatedCounter to={40} /> milhões
+              </p>
+              <p className="mt-1 text-[0.8125rem] font-semibold text-text-primary/85">
+                em vendas em 2025*
+              </p>
+              <p className="mt-0.5 text-[0.7rem] text-text-muted">
+                *Dado do perfil · confirmar antes de publicar
+              </p>
+            </Reveal>
+          </div>
+
+          {/* 3 pilares de atuação com divisórias verticais finas */}
+          <div className="grid grid-cols-1 divide-y divide-border border-y border-border md:grid-cols-3 md:divide-x md:divide-y-0">
+            {SERVICE_PILLARS.map((pillar) => (
+              <Link
+                key={pillar.id}
+                to={pillar.to}
+                className="group flex flex-col items-center px-5 py-6 text-center transition-colors duration-200 hover:bg-white/75 sm:py-7"
+              >
+                <PillarDuotoneIcon name={pillar.icon} />
+                <h3 className="mt-3.5 font-display text-[1.0625rem] font-bold text-text-primary transition-colors duration-200 group-hover:text-accent-ink">
+                  {pillar.title}
+                </h3>
+                <p className="mt-1 text-[0.8125rem] text-text-muted">{pillar.subtitle}</p>
+              </Link>
+            ))}
+          </div>
+
+          {/* Barra de busca rápida */}
+          <form
+            onSubmit={handleQuickSearch}
+            aria-label="Busca rápida de imóveis"
+            className="mt-7 rounded-[4px] border border-border bg-surface p-4 shadow-[var(--shadow-card)] sm:p-5"
+          >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-12 xl:items-end xl:gap-3.5">
+              <div className="min-w-0 xl:col-span-3">
+                <label
+                  htmlFor="busca-home-texto"
+                  className="caption-label block text-[0.6875rem] text-accent-ink"
+                >
+                  Palavra-chave
+                </label>
+                <input
+                  id="busca-home-texto"
+                  type="text"
+                  value={busca}
+                  onChange={(event) => setBusca(event.target.value)}
+                  placeholder="Ex.: orla, lançamento, sala"
+                  className="field field-compact mt-1.5"
+                />
+              </div>
+
+              <div className="min-w-0 xl:col-span-3">
+                <label
+                  htmlFor="busca-home-regiao"
+                  className="caption-label block text-[0.6875rem] text-accent-ink"
+                >
+                  Região
+                </label>
+                <div className="relative mt-1.5">
+                  <select
+                    id="busca-home-regiao"
+                    value={regiao}
+                    onChange={(event) => setRegiao(event.target.value as PropertyRegion | "")}
+                    className="field field-compact appearance-none pr-9"
+                  >
+                    <option value="">Todas as regiões</option>
+                    {(Object.keys(REGION_LABELS) as PropertyRegion[]).map((key) => (
+                      <option key={key} value={key}>
+                        {REGION_LABELS[key]}
+                      </option>
+                    ))}
+                  </select>
+                  <ArrowDownIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-text-muted" />
+                </div>
+              </div>
+
+              <div className="min-w-0 xl:col-span-2">
+                <label
+                  htmlFor="busca-home-tipo"
+                  className="caption-label block text-[0.6875rem] text-accent-ink"
+                >
+                  Tipo
+                </label>
+                <div className="relative mt-1.5">
+                  <select
+                    id="busca-home-tipo"
+                    value={tipo}
+                    onChange={(event) => setTipo(event.target.value as PropertyType | "")}
+                    className="field field-compact appearance-none pr-9"
+                  >
+                    <option value="">Todos os tipos</option>
+                    {(Object.keys(TYPE_LABELS) as PropertyType[]).map((key) => (
+                      <option key={key} value={key}>
+                        {TYPE_LABELS[key]}
+                      </option>
+                    ))}
+                  </select>
+                  <ArrowDownIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-text-muted" />
+                </div>
+              </div>
+
+              <div className="min-w-0 xl:col-span-2">
+                <label
+                  htmlFor="busca-home-quartos"
+                  className="caption-label block text-[0.6875rem] text-accent-ink"
+                >
+                  Quartos
+                </label>
+                <div className="relative mt-1.5">
+                  <select
+                    id="busca-home-quartos"
+                    value={quartos}
+                    onChange={(event) => setQuartos(event.target.value)}
+                    className="field field-compact appearance-none pr-9"
+                  >
+                    <option value="">Qualquer</option>
+                    {BEDROOM_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ArrowDownIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-text-muted" />
+                </div>
+              </div>
+
+              <div className="min-w-0 sm:col-span-2 xl:col-span-2">
+                <button
+                  type="submit"
+                  className="btn-primary min-h-[44px] w-full px-4 text-[0.875rem] whitespace-nowrap sm:min-h-[42px]"
+                >
+                  <SearchIcon className="h-4 w-4 shrink-0" />
+                  Buscar imóveis
+                </button>
+              </div>
+            </div>
           </form>
+
+          <p className="mt-2.5 text-[0.72rem] text-text-muted">
+            Fundo da abertura: imagem aérea ilustrativa da orla do Recife ao entardecer.
+          </p>
         </Container>
       </section>
 
-      {/* Destaques */}
+      {/* 3. Imóveis em Destaque — faixa escura obsidiana (referência direta) */}
       <section
         id="destaques"
         aria-labelledby="titulo-destaques"
-        className="bg-paper py-16 sm:py-20 lg:py-24"
+        className="stone-dark relative overflow-hidden py-14 text-white sm:py-18 lg:py-22"
       >
-        <Container>
-          <Reveal className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-            <div className="max-w-2xl">
-              <Eyebrow number="01">Seleção em destaque</Eyebrow>
+        <div aria-hidden="true" className="grain-surface pointer-events-none absolute inset-0" />
+
+        <Container className="relative">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <Reveal className="max-w-2xl">
               <h2
                 id="titulo-destaques"
-                className="mt-4 font-display text-[1.75rem] leading-[1.04] tracking-[-0.01em] text-balance text-forest sm:text-[2.25rem] lg:text-[2.5rem]"
+                className="font-display text-[clamp(1.65rem,6.5vw,2.25rem)] leading-[1.1] font-bold tracking-[-0.015em] text-white sm:text-[2.4rem]"
               >
-                Exemplos de imóveis e <em className="italic text-clay-deep">lançamentos.</em>
+                Imóveis em Destaque
               </h2>
-            </div>
+              <p className="mt-2 text-[0.9375rem] font-light text-text-on-dark-muted sm:text-[1rem]">
+                Explore nossa seleção de modelos demonstrativos em Recife e no litoral sul.
+              </p>
+            </Reveal>
 
-            <Link
-              to="/imoveis"
-              className="group inline-flex items-center gap-2 self-start rounded-full border border-ink/15 px-5 py-2.5 text-[0.86rem] font-medium text-forest transition hover:border-forest hover:bg-cream sm:self-auto"
+            {/* Filtros rápidos por objetivo */}
+            <div
+              role="tablist"
+              aria-label="Filtrar destaques por objetivo"
+              className="no-scrollbar -mx-4 flex flex-nowrap gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
             >
-              Ver catálogo completo ({published.length})
-              <ArrowRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
-            </Link>
-          </Reveal>
+              {PURPOSE_TABS.map((item) => {
+                const active = activePurpose === item.value;
+                const count = item.value
+                  ? published.filter((p) => p.purpose === item.value).length
+                  : published.length;
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActivePurpose(item.value)}
+                    className={cn(
+                      "relative z-0 inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[4px] border px-3.5 py-1.5 text-[0.8125rem] font-medium whitespace-nowrap transition-colors duration-200",
+                      active
+                        ? "border-accent bg-accent font-semibold text-dark"
+                        : "border-white/15 bg-dark-surface text-white/80 hover:border-white/35 hover:text-white",
+                    )}
+                  >
+                    <span>{item.label}</span>
+                    <span
+                      className={cn(
+                        "text-[0.6875rem] tabular-nums",
+                        active ? "text-dark/80" : "text-text-on-dark-muted",
+                      )}
+                    >
+                      ({count})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           {hasDemoItems && (
-            <Reveal delay={0.08} className="mt-7">
-              <DemoNotice compact />
+            <Reveal delay={0.04} className="mt-6">
+              <DemoNotice compact tone="dark" />
             </Reveal>
           )}
 
-          {featured.length > 0 ? (
-            <Stagger className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3" stagger={0.07}>
-              {featured.map((property, index) => (
-                <StaggerItem key={property.id} className={index === 0 ? "lg:col-span-3" : ""}>
-                  <PropertyCard property={property} wide={index === 0} />
-                </StaggerItem>
-              ))}
-            </Stagger>
-          ) : (
-            <div className="mt-8 rounded-2xl border border-line bg-cream/60 p-8 text-center">
-              <p className="text-[0.95rem] text-muted">
-                Nenhum imóvel destacado no momento. Consulte Allan Sales pelo WhatsApp para
-                receber as opções disponíveis.
-              </p>
-            </div>
-          )}
-        </Container>
-      </section>
-
-      {/* Categorias */}
-      <section
-        id="categorias"
-        aria-labelledby="titulo-categorias"
-        className="bg-cream py-16 sm:py-20 lg:py-24"
-      >
-        <Container>
-          <Reveal className="max-w-2xl">
-            <Eyebrow number="02">Categorias</Eyebrow>
-            <h2
-              id="titulo-categorias"
-              className="mt-4 font-display text-[1.75rem] leading-[1.04] tracking-[-0.01em] text-balance text-forest sm:text-[2.25rem] lg:text-[2.5rem]"
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activePurpose || "todos"}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: EASE_EXPO }}
+              className="mt-7"
             >
-              Cada fase pede um <em className="italic text-clay-deep">tipo de endereço.</em>
-            </h2>
-            <p className="mt-3 max-w-xl text-[0.98rem] leading-[1.7] text-muted">
-              Escolha a categoria para abrir o catálogo já filtrado.
-            </p>
-          </Reveal>
+              {leadProperty ? (
+                <div className="space-y-6">
+                  <PropertyCard
+                    property={leadProperty}
+                    reviewSummary={reviewSummaryByProperty.get(leadProperty.id)}
+                    featuredLead
+                    onDark
+                  />
 
-          <Stagger className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" stagger={0.06}>
-            {CATEGORY_CARDS.map((category, index) => {
-              const count = published.filter((item) => item.category === category.id).length;
-              return (
-                <StaggerItem key={category.id}>
-                  <Link
-                    to={buildCatalogPath({ categoria: category.id })}
-                    className="group relative flex h-full flex-col justify-between overflow-hidden rounded-[1.35rem] border border-line bg-paper p-6 transition duration-200 hover:-translate-y-1 hover:border-forest/30 hover:shadow-soft"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-gradient-to-r from-forest via-clay to-clay-light transition-transform duration-200 ease-out group-hover:scale-x-100"
-                    />
-                    <div>
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="font-display text-[1.65rem] leading-none text-clay-deep italic">
-                          {String(index + 1).padStart(2, "0")}
-                        </span>
-                        <span className="rounded-full bg-cream px-2.5 py-0.5 text-[0.7rem] font-medium text-muted">
-                          {pluralize(count, "opção", "opções")}
-                        </span>
-                      </div>
-                      <h3 className="mt-4 font-display text-[1.65rem] leading-tight text-forest transition-colors group-hover:text-clay-deep">
-                        {category.title}
-                      </h3>
-                      <p className="mt-2 text-[0.88rem] leading-[1.65] text-muted">
-                        {category.description}
-                      </p>
+                  {secondaryFeatured.length > 0 && (
+                    <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+                      {secondaryFeatured.map((property) => (
+                        <div key={property.id} className="min-w-0">
+                          <PropertyCard
+                            property={property}
+                            reviewSummary={reviewSummaryByProperty.get(property.id)}
+                            onDark
+                          />
+                        </div>
+                      ))}
                     </div>
+                  )}
 
-                    <span className="mt-5 inline-flex items-center gap-1.5 text-[0.82rem] font-medium text-forest">
-                      Filtrar categoria
-                      <ArrowRightIcon className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
-                    </span>
-                  </Link>
-                </StaggerItem>
-              );
-            })}
-          </Stagger>
+                  <div className="pt-4 text-center">
+                    <Link
+                      to={
+                        activePurpose ? buildCatalogPath({ finalidade: activePurpose }) : "/imoveis"
+                      }
+                      className="btn-charcoal min-w-[220px] px-7 py-3"
+                    >
+                      {activePurpose
+                        ? `Ver opções de ${PURPOSE_LABELS[activePurpose].toLowerCase()}`
+                        : `Ver todos os ${published.length} imóveis`}
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-[4px] border border-white/12 bg-dark-surface p-8 text-center">
+                  <p className="text-[0.95rem] text-text-on-dark-muted">
+                    Nenhum empreendimento publicado para esse filtro no momento. Fale com Allan
+                    Sales pelo WhatsApp para receber as opções disponíveis.
+                  </p>
+                  {activePurpose && (
+                    <button
+                      type="button"
+                      onClick={() => setActivePurpose("")}
+                      className="btn-charcoal btn-sm mt-4"
+                    >
+                      Mostrar todos os destaques
+                    </button>
+                  )}
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
         </Container>
       </section>
 
-      {/* Regiões atendidas */}
+      {/* 4. Regiões atendidas — faixa clara alternada */}
       <section
         id="regioes"
         aria-labelledby="titulo-regioes"
-        className="bg-paper py-16 sm:py-20 lg:py-24"
+        className="facet-light border-b border-border py-14 text-text-primary sm:py-18 lg:py-22"
       >
         <Container>
-          <Reveal className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <Reveal className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="max-w-2xl">
-              <Eyebrow number="03">Regiões atendidas</Eyebrow>
+              <Eyebrow>Regiões atendidas</Eyebrow>
               <h2
                 id="titulo-regioes"
-                className="mt-4 font-display text-[1.75rem] leading-[1.04] tracking-[-0.01em] text-balance text-forest sm:text-[2.25rem] lg:text-[2.5rem]"
+                className="mt-2.5 font-display text-[clamp(1.6rem,6vw,2.15rem)] leading-[1.12] font-bold tracking-[-0.015em] text-text-primary sm:text-[2.25rem]"
               >
-                Do Recife ao <em className="italic text-clay-deep">litoral sul de Pernambuco.</em>
+                Do Recife ao litoral sul de Pernambuco
               </h2>
             </div>
 
@@ -235,53 +608,116 @@ export function HomePage({ properties, reviews }: { properties: Property[]; revi
               href={whatsappUrlAbout("Quero confirmar se você atende no meu bairro ou praia.")}
               target="_blank"
               rel="noopener noreferrer"
-              className="group inline-flex items-center gap-2 self-start text-[0.88rem] font-medium text-forest underline decoration-clay/60 underline-offset-[6px] transition hover:decoration-forest sm:self-auto"
+              className="group inline-flex items-center gap-1.5 self-start text-[0.875rem] font-semibold text-text-primary underline decoration-accent underline-offset-[6px] transition-colors duration-200 hover:text-accent-ink sm:self-auto"
             >
-              Consultar outra cidade de PE
-              <ArrowRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+              Consultar outro bairro ou cidade
+              <ArrowRightIcon className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
             </a>
           </Reveal>
 
-          <Stagger className="mt-10 grid gap-6 lg:grid-cols-3" stagger={0.08}>
+          {/* Vitrine expansível (computador) */}
+          <div className="mt-8 hidden h-[410px] gap-4 lg:flex">
+            {REGION_CARDS.map((region, index) => {
+              const count = published.filter((item) => item.region === region.id).length;
+              const expanded = activeRegionIndex === index;
+              return (
+                <Link
+                  key={region.id}
+                  to={buildCatalogPath({ regiao: region.id })}
+                  onMouseEnter={() => setActiveRegionIndex(index)}
+                  onFocus={() => setActiveRegionIndex(index)}
+                  className={cn(
+                    "group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-[4px] border border-border bg-dark p-6 shadow-[var(--shadow-card)] transition-[flex-grow,box-shadow,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-accent hover:shadow-[var(--shadow-card-hover)]",
+                    expanded ? "flex-[1.65]" : "flex-[0.85]",
+                  )}
+                >
+                  <img
+                    src={region.image}
+                    alt={region.imageAlt}
+                    width={840}
+                    height={630}
+                    loading="lazy"
+                    decoding="async"
+                    className={cn(
+                      "photo-warm absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out",
+                      expanded ? "scale-[1.03]" : "scale-100 brightness-85",
+                    )}
+                  />
+                  <div aria-hidden="true" className="overlay-photo absolute inset-0" />
+
+                  <div className="relative flex items-center justify-between gap-2">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] bg-dark/80 font-display text-[0.8125rem] font-semibold text-accent tabular-nums backdrop-blur-sm">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span className="caption-label rounded-[2px] bg-dark/85 px-2.5 py-1 text-[0.625rem] text-white tabular-nums backdrop-blur-sm">
+                      {pluralize(count, "modelo", "modelos")}
+                    </span>
+                  </div>
+
+                  <div className="relative">
+                    <p className="caption-label text-[0.6875rem] text-accent">{region.subtitle}</p>
+                    <h3 className="mt-1 font-display text-[1.45rem] leading-[1.16] font-bold text-white">
+                      {region.title}
+                    </h3>
+                    <div
+                      className={cn(
+                        "grid transition-[grid-template-rows,opacity] duration-400 ease-out",
+                        expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+                      )}
+                    >
+                      <div className="overflow-hidden">
+                        <p className="mt-2 max-w-md text-[0.9rem] leading-[1.58] text-text-on-dark-muted">
+                          {region.description}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="mt-4 inline-flex items-center gap-1.5 rounded-[2px] border border-white/25 bg-dark/65 px-3.5 py-2 text-[0.8125rem] font-semibold text-white backdrop-blur-sm transition-colors duration-200 group-hover:border-accent group-hover:bg-accent group-hover:text-dark">
+                      Explorar região
+                      <ArrowRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+
+          {/* Cartões responsivos (celular e tablet) */}
+          <Stagger className="mt-8 grid gap-5 md:grid-cols-2 lg:hidden" stagger={0.07}>
             {REGION_CARDS.map((region) => {
               const count = published.filter((item) => item.region === region.id).length;
               return (
                 <StaggerItem key={region.id}>
                   <Link
                     to={buildCatalogPath({ regiao: region.id })}
-                    className="group flex h-full flex-col overflow-hidden rounded-[1.25rem] border border-line bg-cream/65 transition duration-200 hover:-translate-y-1 hover:border-forest/30 hover:shadow-lift"
+                    className="group flex h-full flex-col overflow-hidden rounded-[4px] border border-border bg-surface shadow-[var(--shadow-card)] transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[var(--shadow-card-hover)]"
                   >
-                    <div className="relative aspect-[3/2] overflow-hidden bg-sand">
+                    <div className="relative aspect-[4/3] overflow-hidden bg-dark">
                       <img
                         src={region.image}
                         alt={region.imageAlt}
-                        width={960}
-                        height={640}
+                        width={840}
+                        height={630}
                         loading="lazy"
                         decoding="async"
-                        className="h-full w-full object-cover transition duration-200 ease-out group-hover:scale-[1.015]"
+                        className="photo-warm h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
                       />
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-forest-deep/65 to-transparent"
-                      />
-                      <span className="absolute bottom-3 left-3.5 rounded-full bg-paper/90 px-3 py-1 text-[0.68rem] font-semibold text-forest backdrop-blur-sm">
+                      <span className="caption-label absolute top-3 right-3 rounded-[2px] bg-dark/85 px-2.5 py-1 text-[0.625rem] text-white tabular-nums backdrop-blur-sm">
                         {pluralize(count, "modelo", "modelos")}
                       </span>
                     </div>
-                    <div className="flex flex-1 flex-col p-6">
-                      <p className="text-[0.68rem] font-semibold tracking-[0.14em] text-clay-deep uppercase">
+                    <div className="flex flex-1 flex-col p-5">
+                      <p className="caption-label text-[0.6875rem] text-accent-ink">
                         {region.subtitle}
                       </p>
-                      <h3 className="mt-2 font-display text-[1.6rem] leading-tight text-forest transition-colors group-hover:text-clay-deep">
+                      <h3 className="mt-1 font-display text-[1.125rem] leading-[1.3] font-bold text-text-primary transition-colors duration-200 group-hover:text-accent-ink">
                         {region.title}
                       </h3>
-                      <p className="mt-2 text-[0.88rem] leading-[1.65] text-muted">
+                      <p className="mt-1.5 text-[0.875rem] leading-[1.6] text-text-muted">
                         {region.description}
                       </p>
-                      <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-[0.8rem] font-medium text-forest">
+                      <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-[0.8125rem] font-semibold text-text-primary">
                         Ver opções na região
-                        <ArrowRightIcon className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                        <ArrowRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                       </span>
                     </div>
                   </Link>
@@ -290,206 +726,308 @@ export function HomePage({ properties, reviews }: { properties: Property[]; revi
             })}
           </Stagger>
 
-          <p className="mt-5 text-[0.76rem] leading-relaxed text-muted">
+          <p className="mt-4 text-[0.75rem] leading-relaxed text-text-muted">
             Fotos ilustrativas das regiões. A lista exata de bairros e praias atendidos
-            presencialmente é confirmada diretamente com Allan Sales no agendamento.
+            presencialmente é confirmada com Allan Sales no atendimento.
           </p>
         </Container>
       </section>
 
-      {/* Como funciona e blocos de confiança */}
-      <section
-        id="como-funciona"
-        aria-labelledby="titulo-como-funciona"
-        className="relative overflow-hidden bg-forest py-16 text-cream sm:py-20 lg:py-24"
-      >
-        <div
-          aria-hidden="true"
-          className="lines-dark pointer-events-none absolute inset-0 opacity-65"
-        />
-
-        <Container className="relative">
-          <Reveal className="max-w-3xl">
-            <Eyebrow number="04" tone="dark">
-              Como funciona
-            </Eyebrow>
-            <h2
-              id="titulo-como-funciona"
-              className="mt-4 font-display text-[1.75rem] leading-[1.04] tracking-[-0.01em] text-balance text-cream sm:text-[2.25rem] lg:text-[2.5rem]"
-            >
-              Três passos, <em className="italic text-clay-light">clareza do início ao fim.</em>
-            </h2>
-          </Reveal>
-
-          <RevealLine className="mt-10 bg-cream/15" />
-
-          <Stagger className="grid gap-8 pt-10 lg:grid-cols-3 lg:gap-10" stagger={0.09}>
-            {STEPS.map((step) => (
-              <StaggerItem
-                key={step.number}
-                className="lg:border-l lg:border-cream/15 lg:pl-8 lg:first:border-l-0 lg:first:pl-0"
-              >
-                <span className="font-display text-[2.7rem] leading-none text-clay-light italic">
-                  {step.number}
-                </span>
-                <h3 className="mt-4 font-display text-[1.68rem] leading-[1.12] text-cream">
-                  {step.title}
-                </h3>
-                <p className="mt-2.5 text-[0.93rem] leading-[1.72] text-cream/75">{step.text}</p>
-              </StaggerItem>
-            ))}
-          </Stagger>
-
-          <RevealLine className="mt-12 bg-cream/15" delay={0.12} />
-
-          <Stagger
-            className="grid gap-4 pt-10 sm:grid-cols-2 lg:grid-cols-4"
-            stagger={0.07}
-            delayChildren={0.08}
-          >
-            {TRUST_PILLARS.map((pillar) => (
-              <StaggerItem key={pillar.title}>
-                <div className="h-full border-t border-white/20 pt-5">
-                  <CheckIcon className="h-5 w-5 text-accent" />
-                  <h3 className="mt-3.5 text-[0.95rem] font-medium text-cream">{pillar.title}</h3>
-                  <p className="mt-1.5 text-[0.83rem] leading-relaxed text-cream/70">
-                    {pillar.text}
-                  </p>
-                </div>
-              </StaggerItem>
-            ))}
-          </Stagger>
-        </Container>
-      </section>
-
-      {/* Sobre Allan Sales */}
+      {/* 5. Sobre Allan Sales + Como Funciona — faixa escura */}
       <section
         id="sobre"
         aria-labelledby="titulo-sobre"
-        className="bg-cream py-16 sm:py-20 lg:py-24"
+        className="stone-dark relative overflow-hidden py-14 text-white sm:py-18 lg:py-24"
       >
-        <Container className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-14">
-          <div className="lg:col-span-5">
-            <motion.figure
-              initial={{ opacity: 0, y: 12 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={VIEWPORT}
-              transition={{ duration: .26, ease: EASE_EXPO }}
-              className="mx-auto w-full max-w-[430px] text-center lg:mx-0"
-            >
-              <div className="mx-auto aspect-square w-full max-w-[420px] overflow-hidden rounded-full border-[6px] border-surface ring-1 ring-accent/40 shadow-[var(--shadow-card)]">
-                <img src={BROKER_PHOTO} alt="Foto de Allan Sales, corretor de imóveis" width={483} height={483} loading="lazy" decoding="async" className="h-full w-full object-cover object-top" />
+        <div aria-hidden="true" className="grain-surface pointer-events-none absolute inset-0" />
+
+        <Container className="relative">
+          <div className="grid gap-10 md:grid-cols-12 md:items-center lg:gap-14">
+            <Reveal className="md:col-span-5 lg:col-span-5">
+              <figure className="mx-auto max-w-[440px] md:mx-0">
+                <div className="relative overflow-hidden rounded-[4px] border border-white/15 bg-dark-surface p-2.5 shadow-[0_24px_48px_-24px_rgba(0,0,0,0.85)]">
+                  <div className="overflow-hidden rounded-[2px] bg-[#a4a8ac]">
+                    <img
+                      src={BROKER_PHOTO}
+                      alt="Retrato de Allan Sales, corretor de imóveis, vestindo paletó escuro e camisa clara."
+                      width={483}
+                      height={483}
+                      loading="lazy"
+                      decoding="async"
+                      className="photo-warm aspect-square w-full object-cover object-top"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-end justify-between gap-2 px-3 pt-4 pb-2">
+                    <div>
+                      <p className="font-display text-[1.3rem] leading-tight font-bold text-white">
+                        {SITE_CONFIG.brand.name}
+                      </p>
+                      <p className="mt-0.5 text-[0.75rem] font-semibold text-accent">
+                        {SITE_CONFIG.brand.role}
+                      </p>
+                    </div>
+                    <p className="text-[0.72rem] text-text-on-dark-muted">
+                      {SITE_CONFIG.brand.regionShort}
+                    </p>
+                  </div>
+                </div>
+                <figcaption className="mt-2.5 text-center text-[0.72rem] leading-relaxed text-text-on-dark-muted/80 md:text-left">
+                  Foto de perfil de Allan Sales. Substituir por retrato de meio corpo em alta
+                  resolução quando disponível.
+                </figcaption>
+              </figure>
+            </Reveal>
+
+            <Reveal className="md:col-span-7 lg:col-span-7" delay={0.08}>
+              <Eyebrow tone="dark">Sobre o corretor</Eyebrow>
+              <h2
+                id="titulo-sobre"
+                className="mt-2.5 font-display text-[clamp(1.65rem,6vw,2.2rem)] leading-[1.12] font-bold tracking-[-0.015em] text-white sm:text-[2.35rem]"
+              >
+                Atendimento próximo,{" "}
+                <span className="font-light text-accent-bright">direto no WhatsApp</span>
+              </h2>
+
+              <div className="mt-4 space-y-3.5 text-[0.95rem] leading-[1.7] font-light text-text-on-dark-muted sm:text-[1.02rem]">
+                <p>
+                  Sou {SITE_CONFIG.brand.name}, corretor de imóveis em{" "}
+                  {SITE_CONFIG.brand.regionFull}, com foco em empreendimentos Moura Dubeux no
+                  Nordeste. Meu trabalho começa ouvindo a sua rotina, o seu objetivo e o que não
+                  pode faltar no próximo endereço.
+                </p>
+                <p>
+                  Se alguma informação depender de confirmação da construtora ou do proprietário,
+                  busco a resposta oficial antes de avançarmos.
+                </p>
               </div>
-              <p className="mt-6 font-display text-2xl font-semibold text-primary">Allan Sales<span className="text-accent-ink">.</span></p>
-              <p className="mt-1 text-xs font-semibold uppercase tracking-[.08em] text-accent-ink">Corretor de imóveis · Recife/PE</p>
-              <figcaption className="mt-4 text-xs leading-relaxed text-text-muted">Foto provisória do perfil comercial. Allan pode enviar um retrato em maior resolução.</figcaption>
-            </motion.figure>
+
+              <blockquote className="mt-6 border-l-2 border-accent pl-4 font-display text-[1.1rem] leading-[1.45] font-medium text-white sm:text-[1.2rem]">
+                “Se uma opção não fizer sentido para o seu momento, eu digo com franqueza.”
+              </blockquote>
+
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-[4px] border border-white/12 bg-dark-surface p-4">
+                  <p className="caption-label text-[0.625rem] text-accent">
+                    Dado do perfil · a confirmar
+                  </p>
+                  <p className="mt-1.5 font-display text-[1.35rem] leading-tight font-bold text-white tabular-nums">
+                    +R$ 40 milhões
+                  </p>
+                  <p className="mt-0.5 text-[0.78rem] text-text-on-dark-muted">
+                    em vendas em 2025 (confirmar antes de publicar)
+                  </p>
+                </div>
+
+                <div className="rounded-[4px] border border-white/12 bg-dark-surface p-4">
+                  <p className="caption-label text-[0.625rem] text-accent">
+                    Registro e atuação
+                  </p>
+                  <p className="mt-1.5 text-[0.84rem] font-semibold text-white">
+                    {SITE_CONFIG.credentials.creci.publicFallback}
+                  </p>
+                  <p className="mt-1 text-[0.74rem] leading-relaxed text-text-on-dark-muted">
+                    {SITE_CONFIG.brand.independenceNotice}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                <a
+                  href={whatsappUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-gold w-full sm:w-auto"
+                >
+                  <WhatsAppIcon className="h-[18px] w-[18px] shrink-0" />
+                  Conversar com Allan
+                </a>
+                <a
+                  href={SITE_CONFIG.contact.instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-charcoal w-full sm:w-auto"
+                >
+                  <InstagramIcon className="h-[18px] w-[18px] shrink-0" />
+                  {SITE_CONFIG.contact.instagramHandle}
+                </a>
+              </div>
+            </Reveal>
           </div>
 
-          <Reveal className="lg:col-span-7" delay={0.1}>
-            <Eyebrow number="05">Quem vai te atender</Eyebrow>
-            <h2
-              id="titulo-sobre"
-              className="mt-4 font-display text-[1.75rem] leading-[1.04] tracking-[-0.01em] text-balance text-forest sm:text-[2.25rem] lg:text-[2.5rem]"
-            >
-              {SITE_CONFIG.brand.name}, atendimento{" "}
-              <em className="italic text-clay-deep">próximo e transparente.</em>
-            </h2>
+          {/* 3 passos + 4 pilares de confiança */}
+          <div id="como-funciona" className="mt-16 border-t border-white/10 pt-14 lg:mt-20">
+            <Reveal className="max-w-2xl">
+              <Eyebrow tone="dark">Como funciona</Eyebrow>
+              <h2 className="mt-2.5 font-display text-[clamp(1.5rem,5.5vw,2rem)] leading-[1.15] font-bold tracking-[-0.015em] text-white">
+                Três passos, do primeiro contato à visita
+              </h2>
+            </Reveal>
 
-            <div className="mt-5 grid gap-4 text-[0.98rem] leading-[1.75] text-muted sm:text-[1.03rem]">
-              <p>
-                Atuo como corretor de imóveis em {SITE_CONFIG.brand.regionFull}, com foco especial
-                em empreendimentos Moura Dubeux no Nordeste. Meu trabalho começa ouvindo a sua
-                rotina, o seu objetivo e o que não pode faltar no próximo endereço.
-              </p>
-              <p>
-                Se uma opção não fizer sentido para o seu momento, eu digo com franqueza. Se alguma
-                informação depender de confirmação da construtora ou do proprietário, busco a
-                resposta oficial antes de avançarmos.
-              </p>
+            <Stagger className="mt-8 grid gap-5 md:grid-cols-3 md:gap-6" stagger={0.07}>
+              {STEPS.map((step, index) => (
+                <StaggerItem key={step.number}>
+                  <div className="flex h-full flex-col">
+                    <div className="mb-4 flex items-center">
+                      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border border-accent bg-accent/15 font-display text-[0.875rem] font-bold text-accent tabular-nums">
+                        {step.number}
+                      </span>
+                      {index < STEPS.length - 1 ? (
+                        <div className="ml-3 flex-1 md:mr-[calc(-1.5rem+0.5rem)] md:ml-3">
+                          <RevealRule className="bg-accent/45" delay={0.1 + index * 0.14} />
+                        </div>
+                      ) : (
+                        <div className="ml-3 flex-1 md:hidden">
+                          <RevealRule className="bg-accent/30" delay={0.32} />
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex flex-1 flex-col rounded-[4px] border border-white/10 bg-dark-surface p-5">
+                      <h3 className="font-display text-[1.0625rem] font-bold text-white">
+                        {step.title}
+                      </h3>
+                      <p className="mt-2 text-[0.875rem] leading-[1.62] font-light text-text-on-dark-muted">
+                        {step.text}
+                      </p>
+                    </div>
+                  </div>
+                </StaggerItem>
+              ))}
+            </Stagger>
+
+            <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {TRUST_PILLARS.map((pillar) => (
+                <div
+                  key={pillar.title}
+                  className="flex items-start gap-3 rounded-[4px] border border-white/10 bg-white/[0.03] p-4"
+                >
+                  <span className="mt-0.5 shrink-0">{renderTrustIcon(pillar.icon)}</span>
+                  <div className="min-w-0">
+                    <h3 className="text-[0.875rem] font-semibold text-white">{pillar.title}</h3>
+                    <p className="mt-1 text-[0.78rem] leading-relaxed text-text-on-dark-muted">
+                      {pillar.text}
+                    </p>
+                  </div>
+                </div>
+              ))}
             </div>
-
-            <div className="mt-8 grid gap-6 sm:grid-cols-2">
-              <div className="border-t border-border pt-5">
-                <p className="text-[0.62rem] font-semibold tracking-[0.16em] text-clay-deep uppercase">
-                  Dado do perfil · confirmar antes de publicar
-                </p>
-                <p className="mt-2 font-display text-[1.65rem] leading-[1.1] text-forest">
-                  {SITE_CONFIG.credentials.bioSalesClaim.text}
-                </p>
-                <p className="mt-1.5 text-[0.78rem] leading-relaxed text-muted">
-                  Informação vinda da apresentação do perfil. Aguardando confirmação de Allan antes
-                  da publicação definitiva.
-                </p>
-              </div>
-
-              <div className="border-t border-border pt-5">
-                <p className="text-[0.62rem] font-semibold tracking-[0.16em] text-muted uppercase">
-                  Registro e atuação
-                </p>
-                <p className="mt-2 text-[0.92rem] font-medium text-forest">
-                  {SITE_CONFIG.credentials.creci.publicFallback}
-                </p>
-                <p className="mt-1.5 text-[0.78rem] leading-relaxed text-muted">
-                  {SITE_CONFIG.brand.independenceNotice}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-7 flex flex-wrap items-center gap-3.5">
-              <WhatsAppButton href={whatsappUrl()} variant="whats">Conversar com Allan</WhatsAppButton>
-              <a
-                href={SITE_CONFIG.contact.instagramUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-paper px-5 py-3 text-[0.88rem] font-medium text-forest transition hover:border-forest hover:bg-white"
-              >
-                <InstagramIcon className="h-4 w-4" />
-                {SITE_CONFIG.contact.instagramHandle}
-              </a>
-            </div>
-          </Reveal>
+          </div>
         </Container>
       </section>
 
-      {publicReviews.length > 0 && <section className="bg-paper py-16 sm:py-20">
-        <Container><PublishedReviews reviews={publicReviews} /></Container>
-      </section>}
+      {/* 6. Avaliações de clientes (exibida somente quando há avaliações publicadas no /admin) */}
+      {hasReviews && (
+        <section
+          id="avaliacoes"
+          aria-labelledby="titulo-avaliacoes"
+          className="facet-light border-b border-border py-14 text-text-primary sm:py-18 lg:py-22"
+        >
+          <Container>
+            <Reveal className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+              <div className="max-w-2xl">
+                <Eyebrow>Avaliações</Eyebrow>
+                <h2
+                  id="titulo-avaliacoes"
+                  className="mt-2.5 font-display text-[1.75rem] leading-[1.12] font-bold tracking-[-0.015em] text-text-primary sm:text-[2.25rem]"
+                >
+                  O que diz quem já atendemos.
+                </h2>
+              </div>
 
-      {/* Perguntas frequentes */}
+              <div className="inline-flex items-center gap-3 self-start rounded-[4px] border border-border bg-surface px-4 py-3 shadow-[var(--shadow-card)] sm:self-auto">
+                <span className="font-display text-[1.85rem] leading-none font-bold text-text-primary tabular-nums">
+                  {formatRating(reviewStats.average)}
+                </span>
+                <div className="leading-tight">
+                  <StarRating rating={reviewStats.average} size="xs" />
+                  <p className="mt-1 text-[0.75rem] text-text-muted tabular-nums">
+                    {pluralize(reviewStats.count, "avaliação", "avaliações")}
+                  </p>
+                </div>
+              </div>
+            </Reveal>
+
+            <Stagger className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3" stagger={0.06}>
+              {highlightedReviews.map((review) => {
+                const linked = review.propertyId ? propertyById.get(review.propertyId) : null;
+                return (
+                  <StaggerItem key={review.id}>
+                    <article className="flex h-full flex-col justify-between rounded-[4px] border border-border bg-surface p-6 shadow-[var(--shadow-card)]">
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <StarRating rating={review.rating} size="sm" />
+                          {review.isDemo && (
+                            <span className="caption-label rounded-[2px] bg-surface-elevated px-2 py-0.5 text-[0.6rem] text-accent-ink">
+                              Demonstração
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-4 text-[0.9375rem] leading-[1.65] text-text-primary">
+                          “{review.comment}”
+                        </p>
+                      </div>
+
+                      <div className="mt-5 border-t border-border pt-4">
+                        <p className="text-[0.9rem] font-bold text-text-primary">
+                          {review.authorName}
+                        </p>
+                        <p className="mt-0.5 text-[0.75rem] text-text-muted">
+                          {[review.authorRole, review.source, formatDateBR(review.date)]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                        {linked && (
+                          <Link
+                            to={buildPropertyPath(linked.slug)}
+                            className="mt-2 inline-flex items-center gap-1 text-[0.75rem] font-semibold text-accent-ink underline underline-offset-4 hover:text-text-primary"
+                          >
+                            {linked.title}
+                          </Link>
+                        )}
+                      </div>
+                    </article>
+                  </StaggerItem>
+                );
+              })}
+            </Stagger>
+          </Container>
+        </section>
+      )}
+
+      {/* 7. Dúvidas frequentes — faixa clara */}
       <section
-        id="perguntas"
-        aria-labelledby="titulo-perguntas"
-        className="bg-paper py-16 sm:py-20 lg:py-24"
+        id="duvidas"
+        aria-labelledby="titulo-duvidas"
+        className="border-b border-border bg-background py-14 text-text-primary sm:py-18 lg:py-22"
       >
-        <Container className="grid gap-10 lg:grid-cols-12 lg:gap-14">
-          <Reveal className="lg:col-span-5">
-            <Eyebrow number="06">Perguntas frequentes</Eyebrow>
+        <Container className="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
+          <Reveal className="lg:sticky lg:top-24 lg:col-span-5">
+            <Eyebrow>Dúvidas frequentes</Eyebrow>
             <h2
-              id="titulo-perguntas"
-              className="mt-4 font-display text-[1.75rem] leading-[1.04] tracking-[-0.01em] text-balance text-forest sm:text-[2.25rem] lg:text-[2.5rem]"
+              id="titulo-duvidas"
+              className="mt-2.5 font-display text-[clamp(1.6rem,6vw,2.15rem)] leading-[1.12] font-bold tracking-[-0.015em] text-text-primary sm:text-[2.25rem]"
             >
-              Dúvidas comuns antes de <em className="italic text-clay-deep">começar.</em>
+              Perguntas comuns antes de começar
             </h2>
-            <p className="mt-4 max-w-md text-[0.98rem] leading-[1.72] text-muted">
-              Se a sua pergunta não estiver na lista, envie uma mensagem pelo WhatsApp.
+            <p className="mt-3 max-w-md text-[0.95rem] leading-[1.65] text-text-muted">
+              Se a sua dúvida não estiver na lista, envie uma mensagem diretamente pelo WhatsApp.
             </p>
             <a
               href={whatsappUrlAbout("Tenho uma dúvida antes de começar.")}
               target="_blank"
               rel="noopener noreferrer"
-              className="group mt-6 inline-flex items-center gap-2 text-[0.9rem] font-medium text-forest underline decoration-clay/60 underline-offset-[6px] transition hover:decoration-forest"
+              className="btn-secondary btn-sm mt-6"
             >
               Fazer uma pergunta
-              <ArrowRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+              <ArrowRightIcon className="h-4 w-4 shrink-0" />
             </a>
           </Reveal>
 
-          <Reveal className="lg:col-span-7" delay={0.08}>
-            <div className="divide-y divide-line border-y border-line">
+          <Reveal className="lg:col-span-7" delay={0.06}>
+            <div className="divide-y divide-border border-y border-border">
               {FAQS.map((faq, index) => (
                 <AccordionItem
                   key={faq.question}
+                  index={index}
                   question={faq.question}
                   answer={faq.answer}
                   defaultOpen={index === 0}
@@ -500,95 +1038,85 @@ export function HomePage({ properties, reviews }: { properties: Property[]; revi
         </Container>
       </section>
 
-      {/* Contato */}
+      {/* 8. Contato — faixa escura executiva com formulário claro */}
       <section
         id="contato"
         aria-labelledby="titulo-contato"
-        className="relative overflow-hidden bg-forest py-16 text-cream sm:py-20 lg:py-24"
+        className="stone-dark relative overflow-hidden py-14 text-white sm:py-18 lg:py-22"
       >
-        <div
-          aria-hidden="true"
-          className="lines-dark pointer-events-none absolute inset-0 opacity-55"
-        />
+        <div aria-hidden="true" className="grain-surface pointer-events-none absolute inset-0" />
 
-        <Container className="relative grid gap-10 lg:grid-cols-12 lg:gap-12">
+        <Container className="relative grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
           <Reveal className="lg:col-span-5">
-            <Eyebrow number="07" tone="dark">
-              Vamos conversar
-            </Eyebrow>
+            <Eyebrow tone="dark">Contato</Eyebrow>
             <h2
               id="titulo-contato"
-              className="mt-4 font-display text-[2.15rem] leading-[1.03] tracking-[-0.01em] text-balance text-cream sm:text-[2.25rem] lg:text-[3.15rem]"
+              className="mt-2.5 font-display text-[clamp(1.65rem,6vw,2.25rem)] leading-[1.1] font-bold tracking-[-0.015em] text-white sm:text-[2.35rem]"
             >
-              O próximo passo é <em className="italic text-clay-light">uma conversa.</em>
+              O próximo passo é{" "}
+              <span className="font-light text-accent-bright">uma conversa.</span>
             </h2>
 
-            <p className="mt-4 max-w-md text-[0.98rem] leading-[1.75] text-cream/75">
-              Preencha os campos ou chame diretamente pelo WhatsApp. {SITE_CONFIG.brand.shortName}{" "}
-              responde para alinhar opções reais de acordo com o que você busca.
+            <p className="mt-3 max-w-md text-[0.95rem] leading-[1.65] font-light text-text-on-dark-muted">
+              Preencha o formulário ou chame diretamente pelo WhatsApp.{" "}
+              {SITE_CONFIG.brand.shortName} envia plantas, valores e opções reais conforme o que
+              você busca.
             </p>
 
-            <div className="mt-7 flex items-center gap-3.5 rounded-2xl border border-cream/15 bg-white/[0.05] p-3.5 backdrop-blur-sm">
-              <BrokerAvatar size="lg" className="ring-clay-light/50" alt="" />
-              <div className="min-w-0">
-                <p className="text-[0.65rem] font-medium tracking-[0.16em] text-clay-light uppercase">
-                  Quem responde
-                </p>
-                <p className="truncate font-display text-[1.45rem] leading-tight text-cream">
+            <div className="mt-6 flex items-center gap-3.5 rounded-[4px] border border-white/12 bg-dark-surface p-4">
+              <BrokerAvatar size="lg" alt="" />
+              <div className="min-w-0 leading-tight">
+                <p className="caption-label text-[0.625rem] text-accent">Quem responde</p>
+                <p className="mt-1 truncate font-display text-[1.0625rem] font-bold text-white">
                   {SITE_CONFIG.brand.name}
                 </p>
-                <p className="truncate text-[0.78rem] text-cream/70">
-                  {SITE_CONFIG.brand.specialty}
+                <p className="mt-0.5 truncate text-[0.8125rem] text-text-on-dark-muted">
+                  {SITE_CONFIG.brand.role} · {SITE_CONFIG.brand.regionShort}
                 </p>
               </div>
             </div>
 
-            <dl className="mt-7 space-y-5 border-t border-cream/15 pt-6">
+            <dl className="mt-7 space-y-4 border-t border-white/10 pt-6">
               <div>
-                <dt className="text-[0.62rem] font-medium tracking-[0.2em] text-cream/65 uppercase">
-                  WhatsApp
-                </dt>
-                <dd className="mt-1.5">
+                <dt className="caption-label text-[0.6875rem] text-accent">WhatsApp</dt>
+                <dd className="mt-1">
                   <a
                     href={whatsappUrl()}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[1.05rem] font-medium text-cream underline decoration-clay-light/60 underline-offset-[6px] transition hover:decoration-cream"
+                    className="inline-flex items-center gap-2 text-[1rem] font-semibold text-white underline decoration-accent/75 underline-offset-[5px] tabular-nums transition-colors hover:text-accent"
                   >
+                    <PhoneIcon className="h-4 w-4 text-accent" />
                     {SITE_CONFIG.contact.whatsappDisplay}
                   </a>
                 </dd>
               </div>
 
               <div>
-                <dt className="text-[0.62rem] font-medium tracking-[0.2em] text-cream/65 uppercase">
-                  Instagram
-                </dt>
-                <dd className="mt-1.5">
+                <dt className="caption-label text-[0.6875rem] text-accent">Instagram</dt>
+                <dd className="mt-1">
                   <a
                     href={SITE_CONFIG.contact.instagramUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-[0.95rem] text-cream/85 underline-offset-4 transition hover:text-cream hover:underline"
+                    className="inline-flex items-center gap-2 text-[0.9375rem] text-text-on-dark-muted underline-offset-4 transition-colors hover:text-white hover:underline"
                   >
-                    <InstagramIcon className="h-4 w-4" />
+                    <InstagramIcon className="h-4 w-4 text-accent" />
                     {SITE_CONFIG.contact.instagramHandle}
                   </a>
                 </dd>
               </div>
 
               <div>
-                <dt className="text-[0.62rem] font-medium tracking-[0.2em] text-cream/65 uppercase">
-                  Região de atuação
-                </dt>
-                <dd className="mt-1.5 text-[0.95rem] text-cream/85">
+                <dt className="caption-label text-[0.6875rem] text-accent">Região de atuação</dt>
+                <dd className="mt-1 text-[0.9375rem] text-text-on-dark-muted">
                   {SITE_CONFIG.brand.regionFull}
                 </dd>
               </div>
             </dl>
           </Reveal>
 
-          <Reveal className="lg:col-span-7" delay={0.1}>
+          <Reveal className="lg:col-span-7" delay={0.08}>
             <ContactForm />
           </Reveal>
         </Container>

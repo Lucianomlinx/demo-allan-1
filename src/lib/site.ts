@@ -1,5 +1,5 @@
 import { MAIN_NAV, SITE_CONFIG } from "@/config/site";
-import { REGION_IMAGES } from "@/lib/media";
+import { STOCK_IMAGES } from "@/lib/media";
 import type { PropertyCategory, PropertyRegion } from "@/types/property";
 
 export {
@@ -20,40 +20,71 @@ export {
 export const MLINX_URL = SITE_CONFIG.credits.developerUrl;
 export const NAV_ITEMS = MAIN_NAV;
 
+export const SERVICE_PILLARS = [
+  {
+    id: "morar",
+    title: "Imóveis para Morar",
+    subtitle: "Lançamentos e prontos em Recife",
+    to: "/imoveis?finalidade=morar",
+    icon: "building" as const,
+  },
+  {
+    id: "litoral",
+    title: "Litoral Sul e Investimento",
+    subtitle: "Praias de Pernambuco e compactos",
+    to: "/imoveis?regiao=litoral-sul-pe",
+    icon: "trending" as const,
+  },
+  {
+    id: "comercial",
+    title: "Salas Comerciais",
+    subtitle: "Consultórios e escritórios em Recife",
+    to: "/imoveis?finalidade=comercial",
+    icon: "briefcase" as const,
+  },
+] as const;
+
 export const CATEGORY_CARDS: {
   id: PropertyCategory;
   title: string;
   description: string;
+  iconName: "building" | "key" | "pin" | "trending" | "award" | "shield";
 }[] = [
   {
     id: "lancamento",
     title: "Lançamentos",
-    description: "Projetos novos na planta ou em início de obra, acompanhados com clareza.",
+    description: "Projetos na planta ou em início de obra, acompanhados com clareza.",
+    iconName: "building",
   },
   {
     id: "beira-mar",
     title: "Beira-mar",
-    description: "Opções próximas à orla, pensadas para luz natural e ventilação.",
+    description: "Opções próximas à orla, escolhidas por localização e ventilação.",
+    iconName: "pin",
   },
   {
     id: "litoral-sul",
     title: "Litoral sul",
     description: "Segunda residência e lazer nas praias do litoral sul de Pernambuco.",
+    iconName: "pin",
   },
   {
     id: "alto-padrao",
     title: "Alto padrão",
     description: "Plantas amplas e atendimento reservado para quem busca mais conforto.",
+    iconName: "award",
   },
   {
     id: "pronto",
     title: "Pronto para morar",
     description: "Unidades para visitar e planejar a mudança no seu tempo.",
+    iconName: "key",
   },
   {
-    id: "compacto",
-    title: "Compactos e renda",
-    description: "Imóveis funcionais para o dia a dia ou para diversificar o patrimônio.",
+    id: "comercial",
+    title: "Salas comerciais",
+    description: "Empreendimentos comerciais avaliados por localização, tipologia e condição.",
+    iconName: "trending",
   },
 ];
 
@@ -71,25 +102,25 @@ export const REGION_CARDS: {
     subtitle: "Orla, serviços e mobilidade",
     description:
       "Atuação próxima à faixa litorânea e aos principais eixos residenciais e de serviços da Zona Sul.",
-    image: REGION_IMAGES.recifeOrla,
+    image: STOCK_IMAGES.recifeOrla,
     imageAlt: "Vista panorâmica dos prédios da orla do Recife com o mar ao fundo.",
   },
   {
     id: "recife-zona-norte",
     title: "Recife · Área Central e Zona Norte",
-    subtitle: "Tradição, ruas arborizadas e conveniência",
+    subtitle: "Tradição e conveniência",
     description:
-      "Opções voltadas para quem prioriza rotina tranquila, escolas, parques e facilidade de acesso.",
-    image: REGION_IMAGES.recifeRio,
+      "Opções voltadas para quem prioriza rotina prática, escolas, parques e facilidade de acesso.",
+    image: STOCK_IMAGES.recifeRio,
     imageAlt: "Arquitetura às margens da água no Recife sob céu parcialmente nublado.",
   },
   {
     id: "litoral-sul-pe",
     title: "Litoral Sul de Pernambuco",
-    subtitle: "Descanso, família e temporada",
+    subtitle: "Lazer e segunda residência",
     description:
-      "Consultoria para imóveis de lazer, segunda residência ou investimento na costa sul pernambucana.",
-    image: REGION_IMAGES.portoGalinhas,
+      "Atendimento para imóveis de lazer, segunda residência ou investimento na costa sul pernambucana.",
+    image: STOCK_IMAGES.portoGalinhas,
     imageAlt: "Jangadas na praia de Porto de Galinhas ao entardecer.",
   },
 ];
@@ -98,12 +129,12 @@ export const STEPS = [
   {
     number: "01",
     title: "Conversa inicial sem pressa",
-    text: "Você conta pelo WhatsApp o que procura: morar, investir ou ter um imóvel na praia, região desejada, tamanho e faixa de investimento.",
+    text: "Você conta pelo WhatsApp o que procura: morar, investir ou sala comercial, região desejada, tipologia e faixa de investimento.",
   },
   {
     number: "02",
     title: "Seleção real e transparente",
-    text: "Allan Sales separa opções alinhadas ao seu momento e explica pontos fortes, pontos de atenção e condições de cada alternativa.",
+    text: "Allan Sales separa opções alinhadas ao seu momento e apresenta plantas, localização e condições confirmadas de cada alternativa.",
   },
   {
     number: "03",
@@ -114,43 +145,47 @@ export const STEPS = [
 
 export const TRUST_PILLARS = [
   {
-    title: "Atendimento direto com Allan Sales",
+    icon: "message" as const,
+    title: "Atendimento direto com Allan",
     text: "Você conversa diretamente com o corretor, sem filas nem repasses automáticos.",
   },
   {
+    icon: "pin" as const,
     title: "Foco em Recife e litoral sul",
     text: "Conhecimento regional para comparar bairros, praias e perfil de cada empreendimento.",
   },
   {
+    icon: "shield" as const,
     title: "Atuação independente e clara",
-    text: "Especialista Moura Dubeux NE com independência para orientar o que realmente faz sentido para você.",
+    text: "Foco em empreendimentos Moura Dubeux no Nordeste, com independência para orientar você.",
   },
   {
+    icon: "key" as const,
     title: "Sem promessas irreais",
-    text: "Os valores, prazos e disponibilidade são sempre conferidos caso a caso antes de qualquer decisão.",
+    text: "Valores, prazos e disponibilidade são sempre conferidos caso a caso antes da decisão.",
   },
 ];
 
 export const FAQS = [
   {
-    question: "Os imóveis exibidos neste site já estão à venda?",
+    question: "Os empreendimentos exibidos neste site já estão à venda?",
     answer:
-      "Os registros marcados como Demonstração servem para apresentar a organização do catálogo. Para receber opções reais disponíveis, tabelas e plantas atualizadas, chame Allan Sales pelo WhatsApp.",
+      "Os registros marcados como demonstração servem para apresentar a organização do catálogo. Para receber opções reais disponíveis, plantas e valores atualizados, chame Allan Sales pelo WhatsApp.",
   },
   {
     question: "Este é um site oficial da Moura Dubeux?",
     answer:
-      "Não. Allan Sales atua como corretor de imóveis independente, especialista em empreendimentos Moura Dubeux no Nordeste. Este site não é um canal oficial da construtora.",
+      "Não. Allan Sales atua como corretor de imóveis independente, com foco em empreendimentos Moura Dubeux no Nordeste. Este site não é um canal oficial da construtora.",
   },
   {
-    question: "Preciso já ter o valor da entrada para começar a conversar?",
+    question: "Como recebo plantas e valores de um empreendimento?",
     answer:
-      "Não. A primeira conversa serve para entender o seu momento. Faixa de valor, entrada e formas de pagamento são organizados juntos, com calma.",
+      "Toque em “Receber plantas e valores” em qualquer opção ou envie uma mensagem pelo WhatsApp. As tabelas e a disponibilidade são conferidas antes do envio.",
   },
   {
     question: "Você atende apenas em Recife ou também no litoral sul?",
     answer:
-      "A atuação contempla Recife e o litoral sul de Pernambuco. Antes de combinarmos uma visita presencial em outra cidade ou praia, confirme pelo WhatsApp para alinharmos a agenda.",
+      "A atuação contempla Recife/PE e o litoral sul de Pernambuco. Antes de combinar uma visita presencial em outra cidade ou praia, confirme pelo WhatsApp para alinhar a agenda.",
   },
   {
     question: "As visitas podem ser feitas por vídeo?",
@@ -162,8 +197,9 @@ export const FAQS = [
 export const INTEREST_OPTIONS = [
   "Comprar para morar",
   "Investir em imóvel",
+  "Sala comercial",
   "Segunda residência no litoral sul",
-  "Conhecer lançamentos",
+  "Receber plantas e valores",
   "Ainda não sei, quero orientação",
 ];
 

@@ -189,8 +189,8 @@ export function Link({ to, replace, onClick, children, ...rest }: LinkProps) {
 }
 
 const VALID_REGIONS = new Set(["recife-zona-sul", "recife-zona-norte", "litoral-sul-pe"]);
-const VALID_TYPES = new Set(["apartamento", "cobertura", "casa-de-praia", "compacto"]);
-const VALID_PURPOSES = new Set(["morar", "investir", "segunda-residencia"]);
+const VALID_TYPES = new Set(["apartamento", "cobertura", "casa-de-praia", "compacto", "comercial"]);
+const VALID_PURPOSES = new Set(["morar", "investir", "segunda-residencia", "comercial"]);
 const VALID_CATEGORIES = new Set([
   "lancamento",
   "alto-padrao",
@@ -198,6 +198,7 @@ const VALID_CATEGORIES = new Set([
   "litoral-sul",
   "pronto",
   "compacto",
+  "comercial",
 ]);
 const VALID_RANGES = new Set(["ate-600", "600-1200", "1200-2000", "acima-2000", "consulta"]);
 const VALID_BEDROOMS = new Set(["1", "2", "3", "4"]);

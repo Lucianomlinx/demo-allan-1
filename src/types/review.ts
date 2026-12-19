@@ -1,16 +1,32 @@
+export type ReviewStatus = "publicado" | "oculto";
+
+export type ReviewRating = 1 | 2 | 3 | 4 | 5;
+
 export type Review = {
   id: string;
+  authorName: string;
+  authorRole: string;
+  rating: ReviewRating;
+  comment: string;
+  /** ID do imóvel relacionado ou null para avaliação geral do atendimento. */
   propertyId: string | null;
-  author: string;
-  city: string;
-  rating: number;
-  text: string;
+  source: string;
   date: string;
-  status: "rascunho" | "publicado";
-  confirmed: boolean;
+  status: ReviewStatus;
+  featured: boolean;
+  isDemo: boolean;
+  updatedAt: string;
 };
 
-/** Only confirmed, approved reviews of real published listings can appear publicly. */
-export function isPublicReview(review: Review): boolean {
-  return review.status === "publicado" && review.confirmed;
-}
+export const REVIEW_SOURCE_OPTIONS = [
+  "Google",
+  "WhatsApp",
+  "Instagram",
+  "Atendimento direto",
+  "Outro",
+] as const;
+
+export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
+  publicado: "Publicada",
+  oculto: "Oculta",
+};

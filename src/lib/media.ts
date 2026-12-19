@@ -1,19 +1,151 @@
 import allanPerfil from "@/assets/img/allan-perfil.webp";
-import recifeOrla from "@/assets/img/recife-orla.webp";
-import recifeRio from "@/assets/img/recife-rio.webp";
+import allanRecorte from "@/assets/img/allan-recorte.webp";
+import demoComercial from "@/assets/img/demo-comercial.webp";
+import demoCompacto from "@/assets/img/demo-compacto.webp";
+import demoCozinha from "@/assets/img/demo-cozinha.webp";
+import demoLitoralSul from "@/assets/img/demo-litoral-sul.webp";
+import demoPronto from "@/assets/img/demo-pronto.webp";
+import demoReuniao from "@/assets/img/demo-reuniao.webp";
+import demoSala from "@/assets/img/demo-sala.webp";
+import demoSuite from "@/assets/img/demo-suite.webp";
+import demoZonaNorte from "@/assets/img/demo-zona-norte.webp";
+import demoZonaSul from "@/assets/img/demo-zona-sul.webp";
 import portoGalinhas from "@/assets/img/porto-galinhas.webp";
+import recifeAbertura from "@/assets/img/recife-abertura.webp";
+import recifeOrla from "@/assets/img/recife-orla.webp";
+import recifePorDoSol from "@/assets/img/recife-por-do-sol.webp";
+import recifeRio from "@/assets/img/recife-rio.webp";
 
-/** Retrato provisório do perfil comercial público do Allan. */
+/** Foto real do perfil comercial de Allan Sales (483x483 WebP, salva localmente). */
 export const BROKER_PHOTO = allanPerfil;
-export const REGION_IMAGES = { recifeOrla, recifeRio, portoGalinhas } as const;
+
+/** Recorte com fundo transparente do retrato real de Allan Sales (560x560 WebP). */
+export const BROKER_CUTOUT = allanRecorte;
+
+/**
+ * Acervo local otimizado em WebP:
+ * - 5 imagens regionais de Pernambuco (incluindo a abertura aérea ao entardecer);
+ * - 10 imagens ilustrativas para demonstração dos empreendimentos.
+ * Empreendimentos sem foto cadastrada continuam exibindo o bloco tipográfico vinho e dourado.
+ */
+export const STOCK_IMAGES = {
+  recifeAbertura,
+  recifeOrla,
+  recifePorDoSol,
+  recifeRio,
+  portoGalinhas,
+  demoZonaSul,
+  demoComercial,
+  demoReuniao,
+  demoLitoralSul,
+  demoZonaNorte,
+  demoCompacto,
+  demoPronto,
+  demoSuite,
+  demoCozinha,
+  demoSala,
+} as const;
+
+export const STOCK_LIBRARY = [
+  {
+    key: "demoZonaSul",
+    label: "Sala e varanda · vista mar",
+    src: demoZonaSul,
+    alt: "Sala ampla e varanda com teto de madeira voltadas para o mar. Imagem ilustrativa.",
+  },
+  {
+    key: "demoComercial",
+    label: "Sala comercial com vidro",
+    src: demoComercial,
+    alt: "Sala comercial com painel ripado de madeira, divisória de vidro e vista urbana. Imagem ilustrativa.",
+  },
+  {
+    key: "demoReuniao",
+    label: "Sala de reuniões panorâmica",
+    src: demoReuniao,
+    alt: "Sala de reuniões com mesa em pedra clara, painel de madeira e janelas amplas voltadas para o mar e o rio ao entardecer. Imagem ilustrativa.",
+  },
+  {
+    key: "demoLitoralSul",
+    label: "Piscina e coqueiros · litoral",
+    src: demoLitoralSul,
+    alt: "Área de piscina com espreguiçadeiras e coqueiros junto à praia. Imagem ilustrativa.",
+  },
+  {
+    key: "demoZonaNorte",
+    label: "Sala ampla voltada para árvores",
+    src: demoZonaNorte,
+    alt: "Sala de estar e jantar ampla com grandes portas voltadas para copas de árvores. Imagem ilustrativa.",
+  },
+  {
+    key: "demoCompacto",
+    label: "Apartamento compacto integrado",
+    src: demoCompacto,
+    alt: "Apartamento compacto com marcenaria em madeira, sofá claro e varanda com plantas. Imagem ilustrativa.",
+  },
+  {
+    key: "demoPronto",
+    label: "Sala integrada com varanda",
+    src: demoPronto,
+    alt: "Sala de estar e jantar ampla com teto de madeira ripada e varanda voltada para o mar ao entardecer. Imagem ilustrativa.",
+  },
+  {
+    key: "demoSuite",
+    label: "Suíte em tons neutros",
+    src: demoSuite,
+    alt: "Suíte com cabeceira estofada, cortinas leves e banheiro envidraçado ao fundo. Imagem ilustrativa.",
+  },
+  {
+    key: "demoCozinha",
+    label: "Cozinha em madeira e pedra",
+    src: demoCozinha,
+    alt: "Cozinha integrada com mesa de madeira e armários em tons quentes. Imagem ilustrativa.",
+  },
+  {
+    key: "demoSala",
+    label: "Sala integrada com bancada",
+    src: demoSala,
+    alt: "Sala contemporânea com revestimento amadeirado, bancada e cortinas claras. Imagem ilustrativa.",
+  },
+  {
+    key: "recifeAbertura",
+    label: "Orla do Recife ao entardecer",
+    src: recifeAbertura,
+    alt: "Vista aérea ilustrativa da orla do Recife, recifes e rio ao entardecer com prédios iluminados.",
+  },
+  {
+    key: "recifeOrla",
+    label: "Orla do Recife",
+    src: recifeOrla,
+    alt: "Vista panorâmica dos prédios da orla do Recife com o mar ao fundo.",
+  },
+  {
+    key: "recifeRio",
+    label: "Área central e rio do Recife",
+    src: recifeRio,
+    alt: "Arquitetura às margens da água no Recife sob céu parcialmente nublado.",
+  },
+  {
+    key: "recifePorDoSol",
+    label: "Pôr do sol no Recife",
+    src: recifePorDoSol,
+    alt: "Pôr do sol refletido na água no Recife, com prédios ao fundo.",
+  },
+  {
+    key: "portoGalinhas",
+    label: "Litoral sul · Porto de Galinhas",
+    src: portoGalinhas,
+    alt: "Jangadas na praia de Porto de Galinhas, no litoral sul de Pernambuco, ao entardecer.",
+  },
+] as const;
 
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_INPUT_BYTES = 6 * 1024 * 1024;
-const MAX_DIMENSION = 1080;
+const MAX_DIMENSION = 1280;
 
 /**
  * Valida e reduz uma imagem enviada pelo navegador para salvar localmente
- * no modo de demonstração da área do corretor.
+ * no painel administrativo.
  */
 export async function compressImageFile(file: File): Promise<string> {
   if (!ALLOWED_TYPES.has(file.type)) {
@@ -53,12 +185,12 @@ export async function compressImageFile(file: File): Promise<string> {
 
   ctx.drawImage(img, 0, 0, width, height);
 
-  const webp = canvas.toDataURL("image/webp", 0.72);
+  const webp = canvas.toDataURL("image/webp", 0.76);
   if (webp.startsWith("data:image/webp")) {
     return webp;
   }
 
-  return canvas.toDataURL("image/jpeg", 0.78);
+  return canvas.toDataURL("image/jpeg", 0.8);
 }
 
 /** Valida e converte endereço de vídeo (YouTube ou Vimeo) para incorporação segura. */

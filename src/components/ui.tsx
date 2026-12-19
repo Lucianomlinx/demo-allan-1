@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
-import { motion } from "motion/react";
 import { BROKER_PHOTO } from "@/lib/media";
 import { cn } from "@/utils/cn";
 import { WhatsAppIcon } from "./Icons";
-import { EASE_EXPO, VIEWPORT } from "./Motion";
 
 export function Container({
   children,
@@ -13,34 +11,79 @@ export function Container({
   className?: string;
 }) {
   return (
-    <div className={cn("mx-auto w-full max-w-[80rem] px-5 sm:px-8 lg:px-12", className)}>
+    <div
+      className={cn(
+        "mx-auto w-full max-w-[76rem] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-8 lg:px-10",
+        className,
+      )}
+    >
       {children}
     </div>
   );
 }
 
-/** Monograma tipográfico discreto (direção provisória, sem substituir logotipo oficial). */
-export function BrandMark({ className }: { className?: string }) {
+/** Monograma provisório AS em moldura quadrada escura com filete dourado. */
+export function BrandMark({
+  className,
+  size = "md",
+}: {
+  className?: string;
+  size?: "sm" | "md" | "lg";
+}) {
+  const dims =
+    size === "sm"
+      ? "h-8 w-8 text-[0.82rem]"
+      : size === "lg"
+        ? "h-11 w-11 text-[1.05rem]"
+        : "h-9 w-9 text-[0.9rem]";
+
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-accent bg-primary font-display text-[1.05rem] font-semibold leading-none text-white shadow-[var(--shadow-card)]",
+        "relative inline-flex shrink-0 items-center justify-center rounded-[4px] border border-accent/70 bg-dark font-display leading-none tracking-[-0.02em] text-white",
+        dims,
         className,
       )}
     >
-      AS
+      <span className="font-bold">A</span>
+      <span className="font-light text-accent">S</span>
     </span>
   );
 }
 
-/** Retrato circular reutilizável de Allan Sales com enquadramento fiel. */
+/** Assinatura tipográfica provisória em dois pesos (negrito + leve). */
+export function BrandWordmark({
+  tone = "dark",
+  className,
+}: {
+  tone?: "dark" | "light";
+  className?: string;
+}) {
+  const isDark = tone === "dark";
+  return (
+    <span
+      className={cn(
+        "font-display text-[1.2rem] leading-none tracking-[-0.015em] whitespace-nowrap sm:text-[1.35rem]",
+        isDark ? "text-white" : "text-text-primary",
+        className,
+      )}
+    >
+      <strong className="font-bold">Allan</strong>{" "}
+      <span className={cn("font-light", isDark ? "text-white/90" : "text-text-primary/85")}>
+        Sales
+      </span>
+    </span>
+  );
+}
+
+/** Retrato de Allan Sales em recorte circular limpo com aro dourado fino. */
 export function BrokerAvatar({
   size = "md",
   className,
   alt = "Foto de perfil de Allan Sales",
 }: {
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl" | "portrait";
   className?: string;
   alt?: string;
 }) {
@@ -48,12 +91,14 @@ export function BrokerAvatar({
     sm: "h-10 w-10",
     md: "h-12 w-12",
     lg: "h-14 w-14",
+    xl: "h-20 w-20",
+    portrait: "h-48 w-48 sm:h-56 sm:w-56",
   };
 
   return (
     <span
       className={cn(
-        "relative inline-block shrink-0 overflow-hidden rounded-full bg-studio ring-2 ring-paper shadow-sm",
+        "relative inline-block shrink-0 overflow-hidden rounded-full bg-[#a4a8ac] ring-1 ring-accent/70",
         sizes[size],
         className,
       )}
@@ -70,89 +115,134 @@ export function BrokerAvatar({
   );
 }
 
+/**
+ * Etiqueta de seção em caixa alta com filete dourado antes do texto.
+ * Usa accent-ink (#805E22) sobre fundo claro e accent (#C89E52) sobre fundo escuro.
+ */
 export function Eyebrow({
-  number,
   children,
   tone = "light",
+  className,
 }: {
-  number: string;
   children: ReactNode;
   tone?: "light" | "dark";
+  className?: string;
 }) {
   const isDark = tone === "dark";
 
   return (
     <p
       className={cn(
-        "flex items-center gap-3 text-[0.66rem] font-medium tracking-[0.2em] uppercase",
-        isDark ? "text-cream/72" : "text-clay-deep",
+        "caption-label flex min-w-0 items-center gap-2.5 text-[0.6875rem] sm:gap-3 sm:text-[0.75rem]",
+        isDark ? "text-accent" : "text-accent-ink",
+        className,
+      )}
+    >
+      <span aria-hidden="true" className="h-[1.5px] w-6 shrink-0 bg-accent sm:w-7" />
+      <span className="min-w-0 break-words">{children}</span>
+    </p>
+  );
+}
+
+/**
+ * Bloco tipográfico assumido quando um imóvel ainda não possui foto cadastrada:
+ * fundo escuro obsidiana com o nome em destaque e filete dourado.
+ */
+export function PropertyMediaFallback({
+  title,
+  subtitle,
+  eyebrow = "Imagem oficial a confirmar",
+  compact = false,
+  large = false,
+  className,
+}: {
+  title: string;
+  subtitle?: string;
+  eyebrow?: string;
+  compact?: boolean;
+  large?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "fallback-wine relative flex h-full w-full flex-col justify-end overflow-hidden text-left",
+        compact ? "p-3" : large ? "p-5 pt-20 sm:p-8 sm:pt-28" : "p-4 pt-16 sm:p-6 sm:pt-20",
+        className,
       )}
     >
       <span
-        className={cn(
-          "font-display text-[1.15rem] leading-none tracking-normal italic",
-          isDark ? "text-clay-light" : "text-clay-deep",
-        )}
-      >
-        {number}
-      </span>
-      <motion.span
         aria-hidden="true"
-        initial={{ scaleX: 0 }}
-        whileInView={{ scaleX: 1 }}
-        viewport={VIEWPORT}
-        transition={{ duration: 0.24, ease: EASE_EXPO }}
-        style={{ transformOrigin: "left center" }}
-        className={cn("h-px w-8 shrink-0", isDark ? "bg-clay-light/45" : "bg-clay/50")}
+        className={cn(
+          "pointer-events-none absolute rounded-[2px] border border-white/10",
+          compact ? "inset-2" : "inset-3",
+        )}
       />
-      <span>{children}</span>
-    </p>
+      <div className="relative">
+        <span
+          aria-hidden="true"
+          className={cn("block h-[1.5px] bg-accent", compact ? "w-5" : "w-8")}
+        />
+        {!compact && (
+          <p className="caption-label mt-2.5 text-[0.6875rem] text-accent">{eyebrow}</p>
+        )}
+        <p
+          className={cn(
+            "font-display leading-[1.16] font-semibold tracking-[-0.01em] text-white",
+            compact
+              ? "mt-1.5 line-clamp-2 text-[0.75rem]"
+              : large
+                ? "mt-2 text-[1.4rem] sm:text-[1.85rem]"
+                : "mt-1.5 line-clamp-2 text-[1.15rem] sm:text-[1.3rem]",
+          )}
+        >
+          {title}
+        </p>
+        {!compact && subtitle && (
+          <p className="mt-1 line-clamp-1 max-w-md text-[0.75rem] leading-relaxed text-text-on-dark-muted">
+            {subtitle}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 
 type WhatsAppButtonProps = {
   href: string;
   children: ReactNode;
-  variant?: "solid" | "light" | "outline" | "whats";
-  size?: "md" | "lg";
+  variant?: "gold" | "whatsapp" | "primary" | "secondary" | "charcoal";
+  size?: "sm" | "md";
   className?: string;
 };
 
 export function WhatsAppButton({
   href,
   children,
-  variant = "solid",
+  variant = "gold",
   size = "md",
   className,
 }: WhatsAppButtonProps) {
-  const base =
-    "inline-flex items-center justify-center gap-2.5 rounded-full font-semibold transition-colors duration-200";
-  const sizes = {
-    md: "px-5 py-3 text-[0.9rem]",
-    lg: "px-6 py-3.5 text-[0.95rem] sm:px-7 sm:py-4 sm:text-base",
-  };
-  const variants = {
-    solid:
-      "bg-primary text-white shadow-[var(--shadow-card)] hover:bg-primary-hover",
-    light: "bg-white text-primary shadow-sm hover:bg-surface-elevated",
-    outline:
-      "border border-primary bg-transparent text-primary hover:bg-primary hover:text-white",
-    whats:
-      "bg-cta-action text-white shadow-[var(--shadow-card)] hover:bg-cta-action-hover",
-  };
+  const variantClass =
+    variant === "whatsapp"
+      ? "btn-whatsapp"
+      : variant === "primary"
+        ? "btn-primary"
+        : variant === "secondary"
+          ? "btn-secondary"
+          : variant === "charcoal"
+            ? "btn-charcoal"
+            : "btn-gold";
 
   return (
-    <motion.a
+    <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      whileHover={{ y: -2 }}
-      whileTap={{ scale: 0.985 }}
-      transition={{ duration: 0.18, ease: EASE_EXPO }}
-      className={cn(base, sizes[size], variants[variant], className)}
+      className={cn(variantClass, size === "sm" && "btn-sm", className)}
     >
-      <WhatsAppIcon className="h-[1.05em] w-[1.05em] shrink-0" />
+      <WhatsAppIcon className={size === "sm" ? "h-4 w-4 shrink-0" : "h-[18px] w-[18px] shrink-0"} />
       <span>{children}</span>
-    </motion.a>
+    </a>
   );
 }

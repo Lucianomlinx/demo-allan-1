@@ -13,50 +13,58 @@ export function PrivacyPage() {
   );
 
   return (
-    <section className="bg-cream py-10 sm:py-14 lg:py-16">
-      <Container className="max-w-3xl">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-[0.82rem] font-medium text-muted transition hover:text-forest"
-        >
-          <ArrowLeftIcon className="h-4 w-4" />
-          Voltar para o início
-        </Link>
+    <>
+      <section className="stone-dark relative overflow-hidden border-b border-white/10 py-10 text-white sm:py-14">
+        <div aria-hidden="true" className="grain-surface pointer-events-none absolute inset-0" />
+        <Container className="relative max-w-3xl">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold text-text-on-dark-muted transition-colors hover:text-accent"
+          >
+            <ArrowLeftIcon className="h-4 w-4" />
+            Voltar para o início
+          </Link>
 
-        <Reveal className="mt-6">
-          <Eyebrow number="01">Privacidade</Eyebrow>
-          <h1 className="mt-3 font-display text-[2.3rem] leading-[1.04] text-forest sm:text-[3rem]">
-            Política de <em className="italic text-clay-deep">privacidade.</em>
-          </h1>
-          <p className="mt-3 text-[0.84rem] text-muted">{SITE_CONFIG.privacy.updatedAt}.</p>
-        </Reveal>
+          <Reveal className="mt-5">
+            <Eyebrow tone="dark">Privacidade</Eyebrow>
+            <h1 className="mt-2.5 font-display text-[clamp(1.75rem,7vw,2.45rem)] leading-[1.08] font-bold tracking-[-0.015em] break-words text-white">
+              Política de privacidade
+            </h1>
+            <p className="mt-2 text-[0.875rem] text-text-on-dark-muted">
+              {SITE_CONFIG.privacy.updatedAt}.
+            </p>
+          </Reveal>
+        </Container>
+      </section>
 
-        <Reveal
-          delay={0.08}
-          className="mt-8 space-y-8 rounded-[1.25rem] border border-line bg-paper p-6 text-[0.95rem] leading-[1.78] text-muted shadow-soft sm:p-10"
-        >
+      <section className="bg-background py-10 sm:py-14">
+        <Container className="max-w-3xl">
+          <Reveal
+            delay={0.04}
+            className="space-y-7 rounded-[4px] border border-border bg-surface p-5 text-[0.9375rem] leading-[1.68] text-text-muted shadow-[var(--shadow-card)] sm:space-y-8 sm:p-10 sm:text-[1rem]"
+          >
           <section className="space-y-3">
-            <h2 className="font-display text-[1.6rem] leading-tight text-forest">
+            <h2 className="font-display text-[1.5rem] leading-tight font-semibold text-primary">
               1. Quem responde por este site
             </h2>
             <p>
               Este site apresenta o atendimento de{" "}
-              <strong className="font-medium text-forest">{SITE_CONFIG.brand.name}</strong>,{" "}
+              <strong className="font-semibold text-text-primary">{SITE_CONFIG.brand.name}</strong>,{" "}
               {SITE_CONFIG.brand.role.toLowerCase()} independente com atuação em{" "}
               {SITE_CONFIG.brand.regionFull}. {SITE_CONFIG.brand.independenceNotice}
             </p>
           </section>
 
           <section className="space-y-3">
-            <h2 className="font-display text-[1.6rem] leading-tight text-forest">
+            <h2 className="font-display text-[1.5rem] leading-tight font-semibold text-primary">
               2. O que acontece com os formulários
             </h2>
             <p>
               Os formulários de contato, interesse em imóvel e sugestão de visita{" "}
-              <strong className="font-medium text-forest">
+              <strong className="font-semibold text-text-primary">
                 não enviam nem guardam dados pessoais em servidor remoto
               </strong>
-              . Quando você preenche os campos e clica no botão de envio, o texto é montado
+              . Quando você preenche os campos e toca no botão de envio, o texto é montado
               diretamente no seu aparelho e aberto no WhatsApp oficial de{" "}
               {SITE_CONFIG.brand.name} ({SITE_CONFIG.contact.whatsappDisplay}). Você revisa a
               mensagem inteira e decide se quer enviá-la.
@@ -68,7 +76,7 @@ export function PrivacyPage() {
           </section>
 
           <section className="space-y-3">
-            <h2 className="font-display text-[1.6rem] leading-tight text-forest">
+            <h2 className="font-display text-[1.5rem] leading-tight font-semibold text-primary">
               3. Dados guardados no próprio navegador
             </h2>
             <p>
@@ -77,24 +85,19 @@ export function PrivacyPage() {
               aparecem apenas no endereço da barra do navegador para facilitar o compartilhamento.
             </p>
             <p>
-              Na área do corretor (em modo de demonstração local), alterações de teste nos imóveis,
-              imagens enviadas e avaliações cadastradas ficam armazenadas exclusivamente no
-              armazenamento local do seu navegador, sem envio para terceiros, e podem ser apagadas pelo
-              botão de restauração ou pelas configurações do navegador.
-            </p>
-            <p>
-              Avaliações cadastradas só aparecem ao público após confirmação de autenticidade e
-              autorização. Não há avaliações de exemplo publicadas. Antes de cadastrar um relato,
-              confirme com a pessoa a permissão para divulgar seu nome, cidade e texto.
+              No painel administrativo (/admin), alterações de imóveis, informações técnicas,
+              avaliações cadastradas e imagens enviadas ficam armazenadas exclusivamente na memória
+              local do seu próprio navegador, sem envio para terceiros, e podem ser apagadas a
+              qualquer momento pelo botão de restauração ou pelas configurações do navegador.
             </p>
           </section>
 
           <section className="space-y-3">
-            <h2 className="font-display text-[1.6rem] leading-tight text-forest">
+            <h2 className="font-display text-[1.5rem] leading-tight font-semibold text-primary">
               4. Serviços externos abertos por sua escolha
             </h2>
             <p>
-              Ao clicar em botões que levam para o WhatsApp, para o perfil{" "}
+              Ao tocar em botões que levam para o WhatsApp, para o perfil{" "}
               {SITE_CONFIG.contact.instagramHandle} no Instagram, para o crédito da{" "}
               {SITE_CONFIG.credits.developerName}, para carregar o mapa da região ou para reproduzir
               um vídeo externo cadastrado, a navegação passa a seguir as regras de privacidade de
@@ -103,7 +106,7 @@ export function PrivacyPage() {
           </section>
 
           <section className="space-y-3">
-            <h2 className="font-display text-[1.6rem] leading-tight text-forest">
+            <h2 className="font-display text-[1.5rem] leading-tight font-semibold text-primary">
               5. Seus direitos e canal de contato
             </h2>
             <p>
@@ -111,7 +114,7 @@ export function PrivacyPage() {
               esclarecimentos, correção ou exclusão de informações compartilhadas durante o
               atendimento diretamente pelo WhatsApp de {SITE_CONFIG.brand.name}.
             </p>
-            <p className="text-[0.84rem]">
+            <p className="text-[0.875rem]">
               Observação: ainda não há endereço de correio eletrônico oficial configurado para este
               site; o canal direto disponível é o WhatsApp abaixo.
             </p>
@@ -120,15 +123,16 @@ export function PrivacyPage() {
                 href={whatsappUrlAbout("Tenho uma dúvida sobre privacidade e dados.")}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-cta-action px-5 py-3 text-[0.88rem] font-semibold text-white transition-colors hover:bg-cta-action-hover"
+                className="btn-whatsapp w-full text-[0.84rem] sm:w-auto sm:text-[0.9375rem]"
               >
-                <WhatsAppIcon className="h-4 w-4" />
-                Falar pelo WhatsApp ({SITE_CONFIG.contact.whatsappDisplay})
+                <WhatsAppIcon className="h-[18px] w-[18px] shrink-0" />
+                <span>Falar pelo WhatsApp ({SITE_CONFIG.contact.whatsappDisplay})</span>
               </a>
             </div>
           </section>
-        </Reveal>
-      </Container>
-    </section>
+          </Reveal>
+        </Container>
+      </section>
+    </>
   );
 }

@@ -1,29 +1,52 @@
 import { whatsappUrlAbout } from "@/lib/whatsapp";
-import { InfoIcon, WhatsAppIcon } from "./Icons";
+import { cn } from "@/utils/cn";
+import { ShieldCheckIcon, WhatsAppIcon } from "./Icons";
 
-export function DemoNotice({ compact = false }: { compact?: boolean }) {
+export function DemoNotice({
+  compact = false,
+  tone = "light",
+}: {
+  compact?: boolean;
+  tone?: "light" | "dark";
+}) {
+  const isDark = tone === "dark";
+
   return (
     <div
       role="note"
-      className="flex flex-col gap-3 rounded-2xl border border-dashed border-clay/60 bg-paper px-4 py-3.5 text-[0.82rem] leading-relaxed text-ink/85 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+      className={cn(
+        "flex flex-col gap-3 rounded-[4px] border border-l-2 border-l-accent px-4 py-3 text-[0.8125rem] leading-relaxed sm:flex-row sm:items-center sm:justify-between sm:px-5",
+        isDark
+          ? "border-white/12 bg-dark-surface text-text-on-dark-muted"
+          : "border-border bg-surface text-text-muted",
+      )}
     >
       <div className="flex items-start gap-2.5">
-        <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-clay-deep" />
+        <ShieldCheckIcon
+          className={cn(
+            "mt-0.5 h-4 w-4 shrink-0",
+            isDark ? "text-accent" : "text-accent-ink",
+          )}
+        />
         <p>
-          <strong className="font-semibold text-forest">Vitrine em demonstração:</strong>{" "}
-          <span className="sm:hidden">fotos, preços e medidas são exemplos, não ofertas reais.</span>
-          <span className="hidden sm:inline">{compact
-            ? "as fotos mostram ambientes de referência e não pertencem aos imóveis exibidos. Valores, áreas e características são exemplos; nenhum registro é uma oferta real."
-            : "as fotos mostram ambientes de referência e não pertencem aos imóveis exibidos. Valores, áreas, características e disponibilidade são apenas exemplos para apresentar o site. Consulte Allan Sales para receber opções reais."}</span>
+          <strong className={cn("font-semibold", isDark ? "text-white" : "text-text-primary")}>
+            Vitrine em demonstração:
+          </strong>{" "}
+          {compact
+            ? "as imagens, valores (venda, condomínio e IPTU) e medidas são ilustrativos até a confirmação dos empreendimentos reais de Allan Sales."
+            : "os registros marcados como demonstração trazem imagens, valores (venda, condomínio e IPTU) e medidas ilustrativos para apresentar o catálogo. Nenhum deles representa oferta real ou disponibilidade vigente. Consulte Allan Sales para receber opções reais."}
         </p>
       </div>
       <a
-        href={whatsappUrlAbout("Quero receber os imóveis reais disponíveis no momento.")}
+        href={whatsappUrlAbout("Quero receber os empreendimentos reais disponíveis no momento.")}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-cta-action px-4 py-2 text-[0.76rem] font-semibold text-white transition-colors duration-200 hover:bg-cta-action-hover sm:self-center"
+        className={cn(
+          "shrink-0 self-start sm:self-center",
+          isDark ? "btn-charcoal btn-sm" : "btn-secondary btn-sm",
+        )}
       >
-        <WhatsAppIcon className="h-3.5 w-3.5" />
+        <WhatsAppIcon className="h-4 w-4 shrink-0" />
         Pedir opções reais
       </a>
     </div>
